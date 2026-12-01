@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="LankaCiv Emblem">
+  <defs>
+    <linearGradient id="goldRim" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f9e295"/>
+      <stop offset="50%" stop-color="#d4a843"/>
+      <stop offset="100%" stop-color="#966c1e"/>
+    </linearGradient>
+    <radialGradient id="maroonField" cx="50%" cy="42%" r="62%">
+      <stop offset="0%" stop-color="#a81d48"/>
+      <stop offset="70%" stop-color="#74102e"/>
+      <stop offset="100%" stop-color="#48091c"/>
+    </radialGradient>
+    <linearGradient id="lotusGold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#fff0b3"/>
+      <stop offset="45%" stop-color="#ffbe29"/>
+      <stop offset="100%" stop-color="#c98512"/>
+    </linearGradient>
+    <clipPath id="hexClip">
+      <polygon points="32,4 56,18 56,46 32,60 8,46 8,18"/>
+    </clipPath>
+  </defs>
+  <!-- Outer dark halo + gold hex rim -->
+  <polygon points="32,1.5 58.4,16.7 58.4,47.3 32,62.5 5.6,47.3 5.6,16.7" fill="#120d06"/>
+  <polygon points="32,3 57,17.5 57,46.5 32,61 7,46.5 7,17.5" fill="url(#goldRim)"/>
+  <g clip-path="url(#hexClip)">
+    <!-- Deep Sri Lankan maroon field -->
+    <rect x="6" y="4" width="52" height="56" fill="url(#maroonField)"/>
+    <!-- Subtle emerald-teal Indian Ocean base band with golden wave hairline -->
+    <path d="M6 45 Q19 42 32 45 T58 45 L58 60 L6 60 Z" fill="#00534e"/>
+    <path d="M8 45.5 Q20 42.5 32 45.5 T56 45.5" fill="none" stroke="#ffbe29" stroke-width="1" opacity="0.7"/>
+    <!-- Subtle inner cartographic compass halo -->
+    <circle cx="32" cy="29" r="15.5" fill="none" stroke="#ffbe29" stroke-width="0.75" opacity="0.28"/>
+    <!-- Traditional Sri Lankan Blooming Golden Lotus (Nelum) -->
+    <g stroke="#4a091c" stroke-width="0.65" stroke-linejoin="round">
+      <!-- Outer side petals -->
+      <path d="M32 42 C21 41 13 35 12 26 C18 26.5 24 30 28 36 Z" fill="#eb9b1a"/>
+      <path d="M32 42 C43 41 51 35 52 26 C46 26.5 40 30 36 36 Z" fill="#eb9b1a"/>
+      <!-- Mid petals -->
+      <path d="M32 42 C22.5 37.5 18 29 20.5 19.5 C25.5 22.5 29.5 28.5 31.5 36 Z" fill="url(#lotusGold)"/>
+      <path d="M32 42 C41.5 37.5 46 29 43.5 19.5 C38.5 22.5 34.5 28.5 32.5 36 Z" fill="url(#lotusGold)"/>
+      <!-- Center crown petal -->
+      <path d="M32 42 C26.5 34 26.5 23 32 13.5 C37.5 23 37.5 34 32 42 Z" fill="url(#lotusGold)"/>
+      <!-- Lotus base pedestal -->
+      <ellipse cx="32" cy="43" rx="10.5" ry="2.2" fill="#ffbe29"/>
+    </g>
+    <!-- Small radiant star/sun dot at apex -->
+    <circle cx="32" cy="10.5" r="1.5" fill="#fff0b3"/>
+  </g>
+  <!-- Inner hairline gold hex -->
+  <polygon points="32,6 54.5,19 54.5,45 32,58 9.5,45 9.5,19" fill="none" stroke="#ffbe29" stroke-width="0.9" opacity="0.6"/>
+</svg>

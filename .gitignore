@@ -1,0 +1,26 @@
+# Python & uv
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Node / local motion-reel render artifacts
+node_modules/
+package.json
+package-lock.json
+out/
+lankaciv-reel/
+*.mp4
+
+# Raw downloaded datasets & intermediate ETL artifacts (reproducible via pipeline/00..03)
+raw_data/
+pipeline/interim/
+
+# Upstream reference archive (not part of LankaCiv repo)
+usaciv_ref/
+usaciv-source.zip
+
+# OS & editor junk
+.DS_Store
+Thumbs.db
+*.swp

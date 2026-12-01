@@ -1,0 +1,17 @@
+[project]
+name = "lankaciv"
+version = "0.1.0"
+description = "LankaCiv: Civilization-style interactive real-data map of Sri Lanka"
+requires-python = ">=3.11"
+dependencies = [
+    "geopandas>=1.0",
+    "shapely>=2.0",
+    "h3>=4.0",
+    "osmium>=4.0",
+    "pandas>=2.2",
+    "numpy>=2.0",
+    "requests>=2.32",
+]
+
+[tool.uv]
+package = false
