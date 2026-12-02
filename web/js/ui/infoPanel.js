@@ -28,26 +28,28 @@ export function yieldGrid(nation, yields, ranks = null, rankOf = 0) {
     .join("");
 }
 
-// One "value ▲ US value" row. higherIsGood: true / false / null (neutral).
-export function statRow(ic, fallback, label, v, nv, fmt, higherIsGood) {
+const EST_TIP = "Modeled sub-national estimate (calibrated to World Bank & CBSL/DCS baselines)";
+const estBadge = (est) => (est ? `<span class="est-badge" title="${EST_TIP}" aria-label="Estimate">≈</span>` : "");
+
+// One "value ▲ SL value" row. higherIsGood: true / false / null (neutral).
+export function statRow(ic, fallback, label, v, nv, fmt, higherIsGood, est = false) {
   let cmp = "";
   if (v != null && nv != null && nv !== 0) {
     const ratio = v / nv;
     const cls = Math.abs(ratio - 1) < 0.03 || higherIsGood == null ? "" : (higherIsGood ? ratio >= 1 : ratio <= 1) ? "good" : "bad";
-    // Within 3% of the U.S. value reads as level: no arrow, no colour (the colour uses the same band).
     const arrow = Math.abs(ratio - 1) < 0.03 ? "≈" : ratio > 1 ? "▲" : "▼";
     cmp = `<span class="cmp ${cls}">${arrow} SL ${fmt(nv)}</span>`;
   }
-  return `<div class="stat-row"><span class="sl">${icon(ic, fallback, { size: 14 })}${esc(label)}</span><span><b>${fmt(v)}</b>${cmp}</span></div>`;
+  return `<div class="stat-row"><span class="sl">${icon(ic, fallback, { size: 14 })}${esc(label)}${estBadge(est)}</span><span><b>${fmt(v)}</b>${cmp}</span></div>`;
 }
 
 export function amenities(o, n) {
   return `
-    ${statRow("unemployment", "😐", "Unemployment", o.unemployment, n.unemployment, (x) => pct(x), false)}
-    ${statRow("l-income", "💵", "Median household income", o.median_income, n.median_income, dollars, true)}
-    ${statRow("l-home", "🏠", "Median home value", o.home_value, n.home_value, dollars, null)}
-    ${statRow("l-homeownership", "🔑", "Median gross rent / mo", o.median_rent, n.median_rent, dollars, false)}
-    ${statRow(null, "⚖️", "Rent ÷ income", o.rent_burden, n.rent_burden, (x) => pct(x), false)}`;
+    ${statRow("unemployment", "😐", "Unemployment", o.unemployment, n.unemployment, (x) => pct(x), false, true)}
+    ${statRow("y-gold", "🪙", "Median household income", o.median_income, n.median_income, dollars, true, true)}
+    ${statRow("l-home", "🏠", "Median home value", o.home_value, n.home_value, dollars, null, true)}
+    ${statRow("l-homeownership", "🔑", "Median gross rent / mo", o.median_rent, n.median_rent, dollars, false, true)}
+    ${statRow(null, "⚖️", "Rent ÷ income", o.rent_burden, n.rent_burden, (x) => pct(x), false, true)}`;
 }
 
 // Workforce by industry with location quotients vs. the nation ("specialisation"). limit = max rows (0 = all).
@@ -78,7 +80,7 @@ export function industries(o, nation, limit = 0) {
 
 export const gdpRow = (o) =>
   o.gdp != null
-    ? `<div class="stat-row"><span class="sl">${icon("y-gold", "💰", { size: 14 })}GDP${o.gdp_year ? ` (${o.gdp_year})` : ""}</span><span><b>${money(o.gdp)}</b>${
+    ? `<div class="stat-row"><span class="sl">${icon("y-gold", "💰", { size: 14 })}GDP${o.gdp_year ? ` (${o.gdp_year})` : ""}${estBadge(true)}</span><span><b>${money(o.gdp)}</b>${
         o.population ? `<span class="cmp">${money(o.gdp / o.population)} per person</span>` : ""}</span></div>`
     : "";
 

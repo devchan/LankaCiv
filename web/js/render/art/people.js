@@ -301,7 +301,7 @@ export const CITIZEN_KINDS = {
     }),
   },
   native_abroad: {
-    label: "US citizen born abroad", row: "nativity", cloth: "#6a5a8a", accent: "#e8eef6",
+    label: "Returning diaspora", row: "nativity", cloth: "#6a5a8a", accent: "#e8eef6",
     shapes: () => [...person(), ...badge([{ d: "M15.6 18.8l6-1.6-.2.8-2.6 1 .2 2-.8.2-.6-1.8-2 .4Z", fill: "#2a4a6a" }], "accent")],
   },
   foreign_born: {

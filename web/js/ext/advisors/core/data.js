@@ -68,8 +68,8 @@ export function buildData(app) {
   const econFields = (src) => [
     F("population", "Population", "int", { unit: "people", source: src, group: "People", description: `Residents (${vintage}, B01003).`, lens: "density" }),
     F("growth", "Growth", "signed", { unit: "population change", higher_is: "neutral", source: "pep_population", group: "People", description: `Population change ${(nat.growth_years || []).join("–")} (DCS 2012 Census to 2024 estimate).` }),
-    F("gdp", "GDP", "money", { unit: "$ per year", source: "bea_gdp", description: `${nation.gdp_vintage || "World Bank / CBSL"}: GDP in current USD.` }),
-    F("gdp_pc", "GDP per person", "usd", { unit: "$ per resident", higher_is: "good", source: "bea_gdp", description: "GDP ÷ residents (World Bank / CBSL estimates)." }),
+    F("gdp", "GDP", "money", { unit: "USD per year", source: "bea_gdp", description: `${nation.gdp_vintage || "World Bank / CBSL"}: GDP in current USD.` }),
+    F("gdp_pc", "GDP per person", "usd", { unit: "USD per resident", higher_is: "good", source: "bea_gdp", description: "GDP ÷ residents (World Bank / CBSL estimates)." }),
     F("median_income", "Income", "usd", { unit: "median household income", higher_is: "good", source: src, group: "Prosperity", description: `Median household income (${vintage}).`, lens: "income" }),
     F("median_rent", "Rent", "usd", { unit: "median gross rent / month", source: src, group: "Prosperity", description: `Median gross rent per month (${vintage}).` }),
     F("home_value", "Home value", "usd", { unit: "median home value", source: src, group: "Prosperity", description: `Median value of owner-occupied homes (${vintage}).`, lens: "home" }),
@@ -357,9 +357,9 @@ function extendMilitary(data, mil) {
     F4("mil_active", "Active-duty troops", "int", { unit: "people, by duty state", source: src.personnel, group: "Military", description: `Active-duty personnel of all services incl. Coast Guard, by duty state (${v.personnel || "DMDC"}). Excludes most deployed and temporary-duty personnel.` }),
     F4("mil_guard_reserve", "Guard & Reserve", "int", { unit: "people", source: src.personnel, group: "Military", description: `National Guard and Reserve members by state (${v.personnel || "DMDC"}).` }),
     F4("mil_civilian", "Defense civilians", "int", { unit: "people", source: src.personnel, group: "Military", description: `Civilian Defense Department employees by duty state (${v.personnel || "DMDC"}).` }),
-    F4("def_spending", "Defense spending", "money", { unit: "$ per year", source: src.spending, group: "Military", description: `Defense contracts, grants and payroll in the state (${v.spending || "OLDCC"}). Contracts follow the place of performance, not where bases are.` }),
-    F4("def_per_resident", "Defense $ per resident", "usd", { unit: "$ per resident", source: src.spending, group: "Military", description: `Defense spending ÷ residents, as published by OLDCC (${v.spending || "OLDCC"}).` }),
-    F4("def_pct_gdp", "Defense share of GDP", "pct", { unit: "of state GDP", source: src.spending, group: "Military", description: `Defense spending ÷ state GDP, as published by OLDCC (${v.spending || "OLDCC"}).` }),
+    F4("def_spending", "Defense spending", "money", { unit: "USD per year", source: src.spending, group: "Military", description: `Defense spending in the province (${v.spending || "N/A"}).` }),
+    F4("def_per_resident", "Defense USD per resident", "usd", { unit: "USD per resident", source: src.spending, group: "Military", description: `Defense spending ÷ residents (${v.spending || "N/A"}).` }),
+    F4("def_pct_gdp", "Defense share of GDP", "pct", { unit: "of province GDP", source: src.spending, group: "Military", description: `Defense spending ÷ province GDP (${v.spending || "N/A"}).` }),
     F4("installations", "Installations", "int", { unit: "defense bases", source: "mirta", group: "Military", description: `Mapped Sri Lanka Armed Forces installations in the province. Sizes are not comparable: a site can be an office or a training range.` }),
   ]);
   for (const r of states.rows) {
@@ -392,7 +392,7 @@ function extendDistricts(data, d) {
     F4("districts", "Districts", "text", { source: "bls_qcew", group: "Districts", description: `Industry districts the metro qualifies for, strongest first. ${d.rule?.text || ""}` }),
     F4("n_districts", "Number of districts", "int", { source: "bls_qcew", group: "Districts", description: "How many districts pass the rule (up to 5)." }),
     F4("qcew_jobs", "Sector Jobs", "int", { unit: "workers", source: "worldbank_lka", group: "Districts", description: `Estimated sector workforce (${vint}).` }),
-    F4("qcew_pay", "Est. Annual Income", "usd", { unit: "$ per job per year", source: "bls_qcew", group: "Districts", description: `Average annual pay per covered job (${vint}).` }),
+    F4("qcew_pay", "Est. Annual Income", "usd", { unit: "USD per job per year", source: "bls_qcew", group: "Districts", description: `Estimated average annual pay per worker (${vint}).` }),
     F4("top_industry", "Most specialised industry", "text", { source: "bls_qcew", group: "Districts", description: "The detailed industry (of those this project fetches) with the highest location quotient and at least 1,000 jobs." }),
     F4("top_lq", "Its location quotient", "lq", { unit: "× the Sri Lanka share of jobs", source: "worldbank_lka", group: "Districts", description: "Location quotient of the most specialised sector relative to the Sri Lanka share." }),
   ]);

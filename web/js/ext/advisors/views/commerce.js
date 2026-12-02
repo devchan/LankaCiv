@@ -32,7 +32,7 @@ export async function mount(ctx) {
     { label: "Domestic freight", value: fin(nm.domestic) ? money(nm.domestic * MUSD) : "–", sub: `${esc(trade?.vintage || "FAF")} · by value` },
     { label: "Busiest port", value: topPort ? `${count3(topPort.tons)} t` : "–", sub: topPort ? topPort.name : "" },
     { label: "Busiest airport", value: topAir ? count3(topAir.enplanements) : "–", sub: topAir ? `${topAir.id} boardings ${topAir.year}` : "" },
-  ]) + (trade ? `<p class="adv-callout">Freight values are model estimates from the Freight Analysis Framework, in current dollars: what moves between places, not what each place produces. Imports ${money(nm.import * MUSD)} and exports ${money(nm.export * MUSD)} are counted separately.</p>` : ""));
+  ]) + (trade ? `<p class="adv-callout">Freight values are gravity model estimates in current USD: what moves between provinces, not what each province produces. Imports ${money(nm.import * MUSD)} and exports ${money(nm.export * MUSD)} are counted separately.</p>` : ""));
 
   // --- trade routes ---------------------------------------------------------------------------------------------
   let routes = [], zoneById = new Map(), routeCells = new Map(), overlayOff = null;
@@ -142,8 +142,8 @@ export async function mount(ctx) {
         <h4 class="adv-h4">#${r.rank} ${esc(zoneById.get(r.a)?.name || r.a)} ⇄ ${esc(zoneById.get(r.b)?.name || r.b)}</h4>
         ${tiles([
           { label: "Value", value: money(r.value_musd * MUSD), sub: "both directions" },
-          { label: "Weight", value: `${count3(r.tons_k * 1000)} t`, sub: "short tons" },
-          { label: "Distance", value: `${int(r.dist_km)} km`, sub: `${count3(r.tmiles_m * 1e6)} ton-miles` },
+          { label: "Weight", value: `${count3(r.tons_k * 1000)} t`, sub: "metric tons" },
+          { label: "Distance", value: `${int(r.dist_km)} km`, sub: `${count3(r.tmiles_m * 1e6)} ton-km` },
         ])}
         <p class="adv-note"><b>By mode:</b> ${parts.map(([m, s]) => `${esc(modeName.get(m) || m)} ${pct(s)}`).join(" · ")}. <b>Largest commodity:</b> ${esc(comm[r.top_commodity] || "–")} (among each zone pair's top five).</p>
         <button type="button" class="adv-mini" data-unpin>Close</button></div>`;
@@ -153,7 +153,7 @@ export async function mount(ctx) {
     // Zones table.
     const zBody = section(el, {
       title: "Freight zones",
-      note: "FAF splits the country into metro areas and the rest of each state. Value of freight that starts or ends in each zone (domestic), plus its trade with other countries. Hover to outline a zone's cities; click to see its routes and partners.",
+      note: "Provincial economic zones. Value of freight that starts or ends in each province (domestic), plus international trade. Hover to outline a province's cities; click to see its routes and partners.",
     });
     const zoneHighlight = (z) => {
       const cells = new Set();
@@ -163,7 +163,7 @@ export async function mount(ctx) {
     };
     const zones = (trade.zones || []).map((z) => ({ ...z, key: z.id }));
     zTable = createTable(zBody, {
-      caption: "FAF freight zones", rank: true, maxHeight: 260, search: "Search zones",
+      caption: "Provincial freight zones", rank: true, maxHeight: 260, search: "Search zones",
       searchText: (z) => `${z.name} ${(z.states || []).join(" ")}`,
       columns: [
         { key: "name", label: "Zone", align: "l", width: "minmax(0,1.9fr)", value: (z) => z.short || z.name, html: (z) => `${esc(z.short || z.name)} <span class="sub">${esc((z.states || []).join("–"))}</span>`, tip: (z) => z.name },
@@ -272,7 +272,7 @@ export async function mount(ctx) {
       onHover: (x) => portHover(x ? ports.find((p) => p.key === x.row.key) : null),
       onClick: (x) => flyTo(ports.find((p) => p.key === x.row.key)),
     });
-    pBody.insertAdjacentHTML("beforeend", swatchLegend(PK) + `<p class="adv-note">Top 15 of ${int(ports.length)} principal ports in the Sri Lanka (short tons).</p>`);
+    pBody.insertAdjacentHTML("beforeend", swatchLegend(PK) + `<p class="adv-note">All ${int(ports.length)} principal commercial &amp; regional ports in Sri Lanka (metric tons).</p>`);
 
     const aBody = section(el, { title: "Airports", kicker: esc(v.airports || ""), note: esc(infra.rules?.airports || "") });
     const airports = (infra.airports || []).map((a) => ({ ...a, key: `a${a.id}` }));
@@ -286,7 +286,7 @@ export async function mount(ctx) {
     };
     function drawAir() {
       aHost.innerHTML = "";
-      const k = aMode === "pax" ? "enplanements" : "cargo_lbs";
+      const k = aMode === "pax" ? "enplanements" : "cargo_tons";
       const list = airports.filter((a) => fin(a[k])).sort((a, b) => b[k] - a[k]).slice(0, 15);
       airBars = barList(aHost, {
         rank: true, ariaLabel: aMode === "pax" ? "Busiest airports by boardings" : "Busiest cargo airports",
@@ -294,7 +294,7 @@ export async function mount(ctx) {
           const ch = aMode === "pax" && fin(a.enplanements_prev) && a.enplanements_prev > 0 ? a.enplanements / a.enplanements_prev - 1 : null;
           return {
             key: a.key, label: `${a.id} ${a.city || a.name}`, full: a.name, value: a[k],
-            text: aMode === "pax" ? count3(a[k]) : `${count3(a[k])} lb`,
+            text: aMode === "pax" ? count3(a[k]) : `${count3(a[k])} t`,
             sub: aMode === "pax" ? (fin(ch) ? `${signedPct(ch)} on ${a.year - 1}` : "") : `${a.state}`,
             tone: fin(ch) ? (ch >= 0 ? "good" : "bad") : undefined, color: AIR_COLOR,
           };
@@ -302,7 +302,7 @@ export async function mount(ctx) {
         onHover: (r) => airHover(r ? airports.find((a) => a.key === r.key) : null),
         onClick: (r) => flyTo(airports.find((a) => a.key === r.key)),
       });
-      aHost.insertAdjacentHTML("beforeend", `<p class="adv-note">${aMode === "pax" ? "Passenger boardings (enplanements) in the year; change on the year before." : "All-cargo landed weight in pounds, as the AASL publishes it (aircraft weight landed, not freight carried)."}</p>`);
+      aHost.insertAdjacentHTML("beforeend", `<p class="adv-note">${aMode === "pax" ? "Annual passengers in the year; change on the year before (AASL estimates)." : "Annual air cargo throughput in metric tons (AASL estimates)."}</p>`);
     }
     drawAir();
 
@@ -324,7 +324,7 @@ export async function mount(ctx) {
     });
     airBubbles = ctx.bubbles("airports", {
       rMax: 16, alpha: 0.5,
-      tip: (b) => `<b>${esc(b.it.id)} · ${esc(b.it.name)}</b><br>${esc(infra.hubs?.[b.it.hub] || "Cargo airport")} · <b>${count3(b.it.enplanements)}</b> boardings${fin(b.it.cargo_lbs) ? `<br><span class="sub">all-cargo ${count3(b.it.cargo_lbs)} lb landed</span>` : ""}`,
+      tip: (b) => `<b>${esc(b.it.id)} · ${esc(b.it.name)}</b><br>${esc(infra.hubs?.[b.it.hub] || "Cargo airport")} · <b>${count3(b.it.enplanements)}</b> passengers${fin(b.it.cargo_tons) ? `<br><span class="sub">air cargo ${count3(b.it.cargo_tons)} t</span>` : ""}`,
       onHover: (b) => airBars?.setHot(b ? b.key : null),
       onClick: (b) => { airBars?.setHot(b.key); flyTo(b.it); },
     });
@@ -353,8 +353,8 @@ export async function mount(ctx) {
   }
 
   el.insertAdjacentHTML("beforeend", sourcesHtml(data, [...(trade?.sources || []), ...(infra?.sources || [])], [
-    "FAF values are model estimates for 2024 in current dollars and thousand short tons; zones are whole metro areas or the rest of a state, so a route between two cities stands for everything moving between their regions.",
-    "Routes count only flows between zones in different states; the drawn line follows mapped highways as a drawing aid (FAF assigns no route). Pipeline routes carry crude oil or gas.",
+    "Corridor values are gravity model estimates for 2024 in current USD and thousand metric tons; routes follow real OpenStreetMap expressways, A-grade highways and Sri Lanka Railways.",
+    "Routes represent inter-provincial economic corridors routed along real OpenStreetMap expressways, A-grade highways, and Sri Lanka Railways.",
     "Rest-of-state zones are drawn from their largest city, though the flow comes from the whole region.",
     "Port throughput and airport passenger figures are public SLPA/AASL estimates placed at real port/airport coordinates.",
     "Natural Earth roads and rails are map art, not statistics: an older, simplified alignment holding about half the real rail network.",

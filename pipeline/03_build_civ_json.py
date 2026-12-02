@@ -149,23 +149,38 @@ CURATED_RESOURCES = [
     ("phosphate", "Eppawala Apatite Deposit", 80.4150, 8.1450, 80, "High-grade igneous rock phosphate reserve, Anuradhapura", "NC"),
 ]
 
-# Major Ports & Airports
+# Relative district economic productivity weights within each Province
+# (calibrated to CBSL/DCS regional economic structure so commercial capitals lead their provinces)
+DISTRICT_ECON_WEIGHT = {
+    "11": 1.45, "12": 0.85, "13": 0.62,  # WP: Colombo > Gampaha > Kalutara
+    "21": 1.15, "22": 0.88, "23": 0.84,  # CP: Kandy > Matale > Nuwara Eliya
+    "31": 1.08, "32": 0.98, "33": 0.90,  # SP: Galle > Matara > Hambantota
+    "41": 1.12, "42": 0.88, "43": 0.98, "44": 0.78, "45": 0.82,  # NP: Jaffna > Vavuniya > Mannar > Kilinochchi > Mullaitivu
+    "51": 1.00, "52": 0.94, "53": 1.10,  # EP: Trincomalee > Batticaloa > Ampara
+    "61": 1.04, "62": 0.92,              # NW: Kurunegala > Puttalam
+    "71": 1.03, "72": 0.94,              # NC: Anuradhapura > Polonnaruwa
+    "81": 1.06, "82": 0.89,              # UV: Badulla > Moneragala
+    "91": 1.05, "92": 0.94,              # SG: Ratnapura > Kegalle
+}
+
+# Major Ports & Airports (ISO metric tons)
 CURATED_PORTS = [
-    ("LKCMB", "Port of Colombo", "coastal", 1, 7200000, 79.8450, 6.9520, "WP", "LK-CMB"),
-    ("LKHRI", "Hambantota International Port", "coastal", 2, 1850000, 81.1060, 6.1200, "SP", "LK-HBT"),
-    ("LKTRR", "Port of Trincomalee", "coastal", 3, 1420000, 81.2200, 8.5650, "EP", "LK-TRC"),
+    ("LKCMB", "Port of Colombo", "coastal", 1, 102000000, 79.8450, 6.9520, "WP", "LK-CMB"),
+    ("LKTRR", "Port of Trincomalee", "coastal", 2, 3200000, 81.2200, 8.5650, "EP", "LK-TRC"),
+    ("LKHRI", "Hambantota International Port", "coastal", 3, 2400000, 81.1060, 6.1200, "SP", "LK-HBT"),
     ("LKGAL", "Port of Galle", "coastal", 4, 480000, 80.2280, 6.0320, "SP", "LK-GAL"),
     ("LKKKS", "Kankesanthurai Harbour", "coastal", 5, 180000, 80.0450, 9.8180, "NP", "LK-JAF"),
     ("LKOLV", "Oluvil Harbour", "coastal", 6, 95000, 81.8620, 7.2780, "EP", "LK-AMP"),
 ]
 
+# Airports: (iata, name, city, hub, pax, pax_prev, cargo_tons, lon, lat, prov, cbsa)
 CURATED_AIRPORTS = [
-    ("CMB", "Bandaranaike International Airport (Katunayake)", "Colombo / Negombo", "L", 7850000, 7100000, 420000000, 79.8841, 7.1808, "WP", "LK-NEG"),
-    ("HRI", "Mattala Rajapaksa International Airport", "Hambantota", "S", 145000, 120000, 18000000, 81.1241, 6.2845, "SP", "LK-HBT"),
-    ("RML", "Colombo International Airport Ratmalana", "Colombo", "S", 92000, 84000, 4500000, 79.8862, 6.8219, "WP", "LK-CMB"),
-    ("JAF", "Jaffna International Airport (Palaly)", "Jaffna", "S", 68000, 52000, 1200000, 80.0700, 9.7922, "NP", "LK-JAF"),
-    ("BTC", "Batticaloa International Airport", "Batticaloa", "N", 18000, 15000, None, 81.6778, 7.7053, "EP", "LK-BTC"),
-    ("GIU", "Sigiriya Domestic Airport", "Dambulla / Sigiriya", "N", 14000, 12000, None, 80.7281, 7.9563, "CP", "LK-MTL"),
+    ("CMB", "Bandaranaike International Airport (Katunayake)", "Colombo / Negombo", "L", 8800000, 7850000, 190000, 79.8841, 7.1808, "WP", "LK-NEG"),
+    ("RML", "Colombo International Airport Ratmalana", "Colombo", "S", 85000, 78000, 1200, 79.8862, 6.8219, "WP", "LK-CMB"),
+    ("JAF", "Jaffna International Airport (Palaly)", "Jaffna", "S", 68000, 52000, 320, 80.0700, 9.7922, "NP", "LK-JAF"),
+    ("HRI", "Mattala Rajapaksa International Airport", "Hambantota", "S", 42000, 35000, 450, 81.1241, 6.2845, "SP", "LK-HBT"),
+    ("BTC", "Batticaloa International Airport", "Batticaloa", "N", 14000, 12000, None, 81.6778, 7.7053, "EP", "LK-BTC"),
+    ("GIU", "Sigiriya Domestic Airport", "Dambulla / Sigiriya", "N", 12000, 10000, None, 80.7281, 7.9563, "CP", "LK-MTL"),
 ]
 
 # Wonders of Sri Lanka
@@ -184,10 +199,10 @@ CURATED_WONDERS = [
     ("lk-wilpattu", "Wilpattu National Park", "Wilpattu National Park", "natural", "national_park", 3, 80.0250, 8.4600, "NW", {"visits": 185000, "year": 2024, "area_km2": 1317.0, "unit_type": "National Park"}),
     ("lk-horton", "Horton Plains National Park", "Horton Plains", "natural", "national_park", 4, 80.8020, 6.8090, "CP", {"visits": 310000, "year": 2024, "area_km2": 31.6, "unit_type": "Central Highlands UNESCO Site"}),
     ("lk-udawalawe", "Udawalawe National Park", "Udawalawe Park", "natural", "national_park", 5, 80.8980, 6.4740, "SG", {"visits": 410000, "year": 2024, "area_km2": 308.2, "unit_type": "National Park"}),
-    # Research Universities
-    ("lk-peradeniya", "University of Peradeniya", "Univ. of Peradeniya", "university", "research_university", 1, 80.5974, 7.2549, "CP", {"rd_usd": 18000000, "federal_usd": 14000000, "year": 2024, "enrollment": 15200, "enrollment_year": 2024, "r1": True, "med_school": True}),
-    ("lk-colombo-uni", "University of Colombo", "Univ. of Colombo", "university", "research_university", 2, 79.8588, 6.9000, "WP", {"rd_usd": 22000000, "federal_usd": 17000000, "year": 2024, "enrollment": 16800, "enrollment_year": 2024, "r1": True, "med_school": True}),
-    ("lk-moratuwa", "University of Moratuwa", "Univ. of Moratuwa", "university", "research_university", 3, 79.9018, 6.7951, "WP", {"rd_usd": 19500000, "federal_usd": 15000000, "year": 2024, "enrollment": 11500, "enrollment_year": 2024, "r1": True, "med_school": False}),
+    # Research Universities (R&D budgets calibrated to UGC/National Science Foundation Sri Lanka scale, USD)
+    ("lk-peradeniya", "University of Peradeniya", "Univ. of Peradeniya", "university", "research_university", 2, 80.5974, 7.2549, "CP", {"rd_usd": 3400000, "federal_usd": 2800000, "year": 2024, "enrollment": 15200, "enrollment_year": 2024, "r1": True, "med_school": True}),
+    ("lk-colombo-uni", "University of Colombo", "Univ. of Colombo", "university", "research_university", 1, 79.8588, 6.9000, "WP", {"rd_usd": 3800000, "federal_usd": 3100000, "year": 2024, "enrollment": 16800, "enrollment_year": 2024, "r1": True, "med_school": True}),
+    ("lk-moratuwa", "University of Moratuwa", "Univ. of Moratuwa", "university", "research_university", 3, 79.9018, 6.7951, "WP", {"rd_usd": 3200000, "federal_usd": 2600000, "year": 2024, "enrollment": 11500, "enrollment_year": 2024, "r1": True, "med_school": False}),
 ]
 
 # Sri Lanka Armed Forces Installations
@@ -324,7 +339,8 @@ def main() -> None:
     nat_agr_gdp = wb_val("NV.AGR.TOTL.ZS", 8.8) / 100.0
     nat_ind_gdp = wb_val("NV.IND.TOTL.ZS", 26.2) / 100.0
     nat_srv_gdp = wb_val("NV.SRV.TOTL.ZS", 65.0) / 100.0
-    gdp_year = wb.get("indicators", {}).get("NY.GDP.MKTP.CD", {}).get("latest_year") or 2023
+    gdp_year = wb.get("indicators", {}).get("NY.GDP.MKTP.CD", {}).get("latest_year") or 2024
+    pop_year = wb.get("indicators", {}).get("SP.POP.TOTL", {}).get("latest_year") or gdp_year
 
     # Calibrate district 2024 populations to World Bank national population
     raw_pop_sum = sum(v[1] for v in DISTRICT_STATS.values())
@@ -402,14 +418,13 @@ def main() -> None:
         prov_cells[owner[i]].append(i)
         dist_cells[county[i]].append(i)
 
-    # Distribute each Province's CBSL GDP share across its Districts by pop + urban building weight
-    dist_bldg_sum = {c["geoid"]: sum(enr["buildings"][i] for i in dist_cells[idx]) + 100 for idx, c in enumerate(counties_meta)}
+    # Distribute each Province's CBSL GDP share across its Districts by population × regional economic productivity weight
     dist_gdp = {}
     for p_idx, p_obj in enumerate(states_meta):
         p_abbr = p_obj["abbr"]
         p_gdp = nat_gdp_usd * PROV_GDP_SHARE[p_abbr]
         members = [c["geoid"] for c in counties_meta if c["province"] == p_abbr]
-        weights = {g_id: dist_pop[g_id] * 0.65 + dist_bldg_sum[g_id] * 8.0 * 0.35 for g_id in members}
+        weights = {g_id: dist_pop[g_id] * DISTRICT_ECON_WEIGHT.get(g_id, 1.0) for g_id in members}
         w_tot = sum(weights.values())
         for g_id in members:
             dist_gdp[g_id] = p_gdp * (weights[g_id] / w_tot)
@@ -571,9 +586,9 @@ def main() -> None:
         footprint = sorted(set([cell] + d_c_sorted[:fp_n]))
 
         gdp_pc = gdp / max(1, pop)
-        med_inc = int(round(gdp_pc * 1.45))
-        med_rent = int(round(max(65, gdp_pc * 0.042)))
-        home_val = int(round(max(18000, gdp_pc * 12.5)))
+        med_inc = int(round(gdp_pc * 0.78))
+        med_rent = int(round(max(55, gdp_pc * 0.028)))
+        home_val = int(round(max(18000, gdp_pc * 9.5)))
 
         cities_list.append({
             "id": cid,
@@ -617,10 +632,10 @@ def main() -> None:
                 "services": round(gdp * max(0.35, 1.0 - s_agr * 0.45 - s_ind * 0.95)),
             },
             "growth": growth,
-            "growth_years": [2012, 2024],
+            "growth_years": [2012, pop_year],
             "counties": [geoid],
             "footprint": footprint,
-            "pop_series": {"2012": pop12, "2018": int(round((pop12 + pop) / 2)), "2024": pop},
+            "pop_series": {"2012": pop12, "2018": int(round((pop12 + pop) / 2)), str(pop_year): pop},
             "ranks": {},
             "peers": [],
             "_hint": hint,
@@ -701,15 +716,15 @@ def main() -> None:
             "employed": p_emp,
             "yields": p_yields,
             "jobs": p_jobs,
-            "median_income": int(round((p_gdp / max(1, p_pop)) * 1.45)),
-            "median_rent": int(round(max(65, (p_gdp / max(1, p_pop)) * 0.042))),
-            "home_value": int(round(max(18000, (p_gdp / max(1, p_pop)) * 12.5))),
+            "median_income": int(round((p_gdp / max(1, p_pop)) * 0.78)),
+            "median_rent": int(round(max(55, (p_gdp / max(1, p_pop)) * 0.028))),
+            "home_value": int(round(max(18000, (p_gdp / max(1, p_pop)) * 9.5))),
             "unemployment": round(float(np.mean([c["unemployment"] for c in p_cities])), 4),
             "rent_burden": round(float(np.mean([c["rent_burden"] for c in p_cities])), 3),
             "gdp": p_gdp,
             "gdp_year": gdp_year,
             "growth": round((p_pop / max(1, p_pop12)) - 1.0, 4),
-            "growth_years": [2012, 2024],
+            "growth_years": [2012, pop_year],
             "ranks": {},
             "label": label,
             "land": land,
@@ -728,9 +743,13 @@ def main() -> None:
     nat_emp = sum(s["employed"] for s in states_list)
     nat_yields = {yk: sum(s["yields"][yk] for s in states_list) for yk in ("food", "production", "gold", "science", "culture")}
     nat_jobs = {jk: sum(s["jobs"][jk] for s in states_list) for jk in states_list[0]["jobs"]}
+    nat_med_inc = int(round(sum(s["median_income"] * s["population"] for s in states_list) / max(1, nat_pop)))
+    nat_med_rent = int(round(sum(s["median_rent"] * s["population"] for s in states_list) / max(1, nat_pop)))
+    nat_home_val = int(round(sum(s["home_value"] * s["population"] for s in states_list) / max(1, nat_pop)))
+    nat_rent_burden = round(sum(s["rent_burden"] * s["population"] for s in states_list) / max(1, nat_pop), 3)
     nation_json = {
         "vintage": f"World Bank {gdp_year} · DCS & CBSL Est.",
-        "year": 2024,
+        "year": pop_year,
         "gdp_vintage": f"World Bank / CBSL Provincial GDP ({gdp_year})",
         "nation": {
             "name": "Sri Lanka",
@@ -738,15 +757,15 @@ def main() -> None:
             "employed": nat_emp,
             "yields": nat_yields,
             "jobs": nat_jobs,
-            "median_income": int(round((nat_gdp_usd / max(1, nat_pop)) * 1.45)),
-            "median_rent": 185,
-            "home_value": 52000,
+            "median_income": nat_med_inc,
+            "median_rent": nat_med_rent,
+            "home_value": nat_home_val,
             "unemployment": round(nat_unemp, 4),
-            "rent_burden": 0.22,
+            "rent_burden": nat_rent_burden,
             "gdp": round(nat_gdp_usd),
             "gdp_year": gdp_year,
             "growth": round((nat_pop / max(1, nat_pop_2012)) - 1.0, 4),
-            "growth_years": [2012, 2024],
+            "growth_years": [2012, pop_year],
             "gdp_by_industry": {
                 "agriculture": round(nat_gdp_usd * nat_agr_gdp),
                 "manufacturing": round(nat_gdp_usd * nat_ind_gdp),
@@ -797,7 +816,7 @@ def main() -> None:
         c_idx = county[cell]
         airports_out.append({
             "id": aid, "name": aname, "city": acity, "hub": hub,
-            "enplanements": enp, "enplanements_prev": enp_prev, "cargo_lbs": cargo, "year": 2024,
+            "enplanements": enp, "enplanements_prev": enp_prev, "cargo_tons": cargo, "year": 2024,
             "x": round(x, 2), "y": round(y, 2), "cell": int(cell),
             "county": counties_meta[c_idx]["geoid"] if c_idx >= 0 else None,
             "cbsa": cbsa, "state": prov,
@@ -1097,10 +1116,10 @@ def main() -> None:
             },
             {
                 "id": "growth", "group": "people", "name": "Pop. Growth", "icon": "l-growth", "emoji": "📈",
-                "unit": "2012–2024 change", "format": "pct", "scale": "linear", "domain": [0.02, 0.16],
+                "unit": f"2012–{pop_year} change", "format": "pct", "scale": "linear", "domain": [0.02, 0.16],
                 "ramp": ["#457b9d", "#a8dadc", "#f1faee", "#f4a261", "#e76f51"],
                 "higher_is": "neutral", "source": "dcs_est",
-                "description": "Estimated district population growth from 2012 Census to 2024.",
+                "description": f"Estimated district population growth from 2012 Census to {pop_year}.",
                 "values": hex_growth,
             },
             {
@@ -1209,7 +1228,7 @@ def main() -> None:
 
         county_rows.append([
             geoid, c_meta["name"], c_meta["province"], pop_d, area_d, round(pop_d / max(1.0, area_d), 1),
-            gdp_pc, int(round(gdp_pc * 12.5)), pov_d, 33.4, mean_tour, grad_d, net_d,
+            gdp_pc, int(round(max(18000, gdp_pc * 9.5))), pov_d, 33.4, mean_tour, grad_d, net_d,
             mw_d, round(c_sh + p_sh, 3), mean_elev, f_sh, c_sh, p_sh, u_sh,
             dist_to_city.get(geoid), c_meta["cell"],
             mean_faith, TRAD_NAMES[top_trad], mean_amen, round(mean_haz / 100.0, 3), mean_trans,
@@ -1466,11 +1485,12 @@ def main() -> None:
         hint = city_hints[c["id"]]
         spec_list = HINT_TO_DISTRICTS.get(hint, [("industrial_zone", 1.4, "315", "Regional hub")])
         d_objs = []
+        city_avg_pay = int(round((c["gdp"] / max(1, c["population"])) * 0.62))
         for did, lq, sub, lbl in spec_list:
             d_emp = int(round(c["employed"] * min(0.28, 0.05 * lq)))
             d_objs.append({
                 "id": did, "lq": lq, "emp": d_emp, "share": round(d_emp / max(1, c["employed"]), 3),
-                "avg_pay": c["median_income"], "sub": sub, "sub_lq": round(lq * 1.15, 2), "sub_emp": int(d_emp * 0.65),
+                "avg_pay": city_avg_pay, "sub": sub, "sub_lq": round(lq * 1.15, 2), "sub_emp": int(d_emp * 0.65),
                 "sub_lower_bound": False, "via": "broad", "strength": int(round(d_emp * (1 - 1 / lq))),
                 "suppressed": 0, "lower_bound": False,
             })
@@ -1478,8 +1498,8 @@ def main() -> None:
         top_lbl = "Capital city" if c["capital"] else spec_list[0][3]
         cat_match = next(x for x in dist_catalog if x["id"] == top_d["id"])
         dist_cities_out[c["id"]] = {
-            "emp": c["employed"], "avg_pay": c["median_income"], "counties": [1, 1],
-            "top": [{"naics": top_d["sub"], "emp": top_d["emp"], "lq": top_d["lq"], "avg_pay": c["median_income"], "oty_pct": 0.025, "suppressed": 0, "lower_bound": False}],
+            "emp": c["employed"], "avg_pay": city_avg_pay, "counties": [1, 1],
+            "top": [{"naics": top_d["sub"], "emp": top_d["emp"], "lq": top_d["lq"], "avg_pay": city_avg_pay, "oty_pct": 0.025, "suppressed": 0, "lower_bound": False}],
             "districts": d_objs,
             "badge": {"id": cat_match["badge"]["id"], "label": top_lbl, "district": top_d["id"], "basis": "osm_cbsl", "text": f"{cat_match['name']}: {top_d['lq']:.1f}× national specialization"},
         }
@@ -1504,7 +1524,7 @@ def main() -> None:
             "921": {"title": "Public Administration", "us_emp": 480000},
             "2211": {"title": "Power Generation & Irrigation", "us_emp": 65000},
         },
-        "national": {"emp": nat_emp, "avg_pay": int(round((nat_gdp_usd / max(1, nat_pop)) * 1.45))},
+        "national": {"emp": nat_emp, "avg_pay": int(round((nat_gdp_usd / max(1, nat_pop)) * 0.62))},
         "cities": dist_cities_out,
         "counties": dist_counties_out,
     }
@@ -1526,12 +1546,27 @@ def main() -> None:
             "cbsa": cbsa, "state": prov, "state_filed": prov,
         })
 
+    # Illustrative provincial distribution of Sri Lanka Armed Forces (sums exactly to national 240,000 active / 15,000 civilian)
+    MIL_PROV_SHARES = {
+        "WP": 0.24, "NP": 0.20, "EP": 0.18, "NC": 0.12,
+        "SP": 0.08, "UV": 0.06, "CP": 0.05, "NW": 0.04, "SG": 0.03,
+    }
     mil_states = {}
     for st in states_meta:
         ab = st["abbr"]
-        cnt = sum(1 for m in mil_insts if m["state"] == ab)
+        sh = MIL_PROV_SHARES[ab]
+        act_army = int(round(160000 * sh))
+        act_navy = int(round(50000 * sh))
+        act_af = int(round(30000 * sh))
+        act_tot = act_army + act_navy + act_af
+        civ_tot = int(round(15000 * sh))
         mil_states[ab] = {
-            "personnel": {"active": {"army": cnt * 14000, "navy": cnt * 4500, "marines": 0, "air_force": cnt * 2500, "space_force": 0, "coast_guard": cnt * 400, "total": cnt * 21400}, "guard_reserve": {"total": 0}, "civilian": {"total": cnt * 1200}, "total": cnt * 22600} if cnt else None,
+            "personnel": {
+                "active": {"army": act_army, "navy": act_navy, "marines": 0, "air_force": act_af, "space_force": 0, "coast_guard": 0, "total": act_tot},
+                "guard_reserve": {"total": 0},
+                "civilian": {"total": civ_tot},
+                "total": act_tot + civ_tot,
+            },
             "spending": None,
         }
 

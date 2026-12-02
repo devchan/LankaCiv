@@ -72,8 +72,8 @@ export async function mount(ctx) {
     description: "Active-duty service members among residents aged 16+, by county, counted where they live (Sri Lanka District estimates B23025). Each hex takes the county at its centre.",
   });
   const perResLens = () => stateLens(data, "def-per-resident", (abbr) => mil.states?.[abbr]?.spending?.per_resident ?? null, {
-    name: "Defense $ per resident", emoji: "💵", format: "usd", unit: "$ per resident", ramp: SPEND_RAMP, source: "oldcc_spending",
-    description: `Defense contracts, grants and payroll per resident, by state (${vint.spending || "OLDCC"}). Contracts follow the place of performance.`,
+    name: "Defense USD per resident", emoji: "💵", format: "usd", unit: "USD per resident", ramp: SPEND_RAMP, source: "oldcc_spending",
+    description: `Defense spending per resident, by province (${vint.spending || "N/A"}).`,
   });
   mapPicker(ctx, mapRow, {
     value: "terrain",
@@ -148,7 +148,7 @@ export async function mount(ctx) {
   // --- by state -------------------------------------------------------------------------------------------------
   const sBody = section(el, {
     title: "Troops and dollars by state",
-    note: `Personnel by duty state (${esc(vint.personnel || "DMDC")}); spending by place of performance (${esc(vint.spending || "OLDCC")}). Click a state to see its detail and filter the bases to it.`,
+    note: `Illustrative provincial personnel estimates (${esc(vint.personnel || "Public estimates")}). Click a province to see its detail and filter the bases to it.`,
   });
   const sCtl = mk("div", "adv-row");
   sBody.appendChild(sCtl);
@@ -218,7 +218,7 @@ export async function mount(ctx) {
       <h4 class="adv-h4">${esc(stateName(abbr))}</h4>
       ${tiles([
         { label: "Active duty", value: p ? int(p.active?.total) : "–", sub: p ? `${int(p.guard_reserve?.total)} Guard & Reserve` : "no DMDC figure" },
-        { label: "Defense $", value: sp ? money(sp.total) : "–", sub: sp ? `${pct(sp.pct_gdp)} of GDP · ${dollars(sp.per_resident)}/resident` : "no OLDCC figure" },
+        { label: "Defense USD", value: sp ? money(sp.total) : "–", sub: sp ? `${pct(sp.pct_gdp)} of GDP · ${dollars(sp.per_resident)}/resident` : "not published by province" },
         { label: "Installations", value: int(nInst), sub: "MIRTA sites filed here" },
       ])}
       ${p ? `<p class="adv-note"><b>Active duty by service:</b> ${branch.filter(([, v]) => fin(v) && v > 0).map(([k, v]) => `${esc(k)} ${int(v)}`).join(" · ")}. Defense civilians: ${int(p.civilian?.total)}.</p>` : ""}
@@ -302,7 +302,7 @@ export async function mount(ctx) {
 
   el.insertAdjacentHTML("beforeend", sourcesHtml(data, mil.sources || ["mirta", "dmdc_personnel", "oldcc_spending", "acs_5yr"], [
     esc(mil.caveats || ""),
-    `Personnel are ${esc(vint.personnel || "DMDC")}; spending is ${esc(vint.spending || "OLDCC")}, the newest edition published. They are different years.`,
+    `Provincial personnel figures are illustrative estimates (${esc(vint.personnel || "Public estimates")}); provincial defense budgets are not officially published.`,
     "Installation tiers come from boundary area and component, never headcount: a 'major' range can have few people, a small headquarters many.",
     "MIRTA files a few sites under an odd state (the Utah Test and Training Range is filed as Nevada): the table keeps MIRTA's state; ranges use the state holding most of their hexes.",
     "All 9 Provinces of Sri Lanka are mapped.",

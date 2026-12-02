@@ -12,6 +12,7 @@ import { initPedia } from "./ui/pedia.js";
 import { initYieldReports } from "./ui/yieldReport.js";
 import { Minimap } from "./ui/minimap.js";
 import { icon } from "./ui/icon.js";
+import { getCurrency, setCurrency, onCurrencyChange, LKR_PER_USD } from "./format.js";
 import { initSearch } from "./app/search.js";
 import { createEmitter, createHashState, createModes, createUi, createMapToggles } from "./app/api.js";
 import { drawHighlight, drawOverlays, invalidateHighlight, highlightBounds } from "./render/overlays.js";
@@ -665,6 +666,38 @@ async function main() {
   setBtn("btn-share", `${icon("share", "🔗", { size: 15 })}<span class="lbl">Share</span>`);
   setBtn("btn-help", icon("help", "?", { size: 15 }));
   setBtn("btn-pedia", `${icon("pedia", "📖", { size: 16 })}<span class="lbl">Almanac</span>`);
+  const currBtn = document.getElementById("btn-currency");
+  const syncCurrBtn = () => {
+    if (!currBtn) return;
+    const isLkr = getCurrency() === "LKR";
+    currBtn.textContent = isLkr ? "LKR" : "US$";
+    currBtn.classList.toggle("is-lkr", isLkr);
+    currBtn.setAttribute("aria-pressed", String(isLkr));
+  };
+  syncCurrBtn();
+  if (currBtn) {
+    currBtn.onclick = () => {
+      const next = getCurrency() === "LKR" ? "USD" : "LKR";
+      setCurrency(next);
+      toast(next === "LKR" ? `Currency: Sri Lankan Rupees (Rs., ~${LKR_PER_USD}/USD)` : "Currency: US Dollars (US$ · ISO 4217)");
+    };
+  }
+  onCurrencyChange(() => {
+    syncCurrBtn();
+    renderTopbar(nation);
+    if (state.selectedCity) selectCity(state.selectedCity, { fly: false });
+    else if (state.selectedState != null) selectState(state.selectedState, { fly: false });
+    requestDraw();
+  });
+  const resetViewBtn = document.getElementById("btn-reset-view");
+  if (resetViewBtn) {
+    resetViewBtn.onclick = () => {
+      const h = homeView();
+      cam.flyTo(h.x, h.y, h.s, 600);
+      userMoved = false;
+      requestDraw();
+    };
+  }
   const searchIc = document.querySelector(".search-ic");
   if (searchIc) searchIc.innerHTML = icon("search", "🔍", { size: 14 });
   document.querySelector(".search-kbd")?.setAttribute("title", "Press / or Ctrl K to search");

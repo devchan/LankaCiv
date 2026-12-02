@@ -1,3 +1,27 @@
+export const LKR_PER_USD = 300;
+const CURR_KEY = "lankaciv.currency";
+let currentCurrency = (() => {
+  try { return localStorage.getItem(CURR_KEY) === "LKR" ? "LKR" : "USD"; } catch { return "USD"; }
+})();
+const currListeners = new Set();
+
+export const getCurrency = () => currentCurrency;
+export const currencyPrefix = () => (currentCurrency === "LKR" ? "Rs." : "US$");
+export const convertUsd = (n) => (n == null ? null : currentCurrency === "LKR" ? n * LKR_PER_USD : n);
+
+export function setCurrency(code) {
+  const next = code === "LKR" ? "LKR" : "USD";
+  if (next === currentCurrency) return;
+  currentCurrency = next;
+  try { localStorage.setItem(CURR_KEY, next); } catch {}
+  for (const fn of currListeners) fn(next);
+}
+
+export function onCurrencyChange(fn) {
+  currListeners.add(fn);
+  return () => currListeners.delete(fn);
+}
+
 export function compact(n) {
   if (n == null || Number.isNaN(n)) return "–";
   const a = Math.abs(n);
@@ -8,8 +32,8 @@ export function compact(n) {
   return String(Math.round(n));
 }
 
-export const money = (n) => (n == null ? "–" : "$" + compact(n));
-export const dollars = (n) => (n == null ? "–" : "$" + Math.round(n).toLocaleString("en-US"));
+export const money = (n) => (n == null ? "–" : currencyPrefix() + compact(convertUsd(n)));
+export const dollars = (n) => (n == null ? "–" : currencyPrefix() + Math.round(convertUsd(n)).toLocaleString("en-US"));
 export const int = (n) => (n == null ? "–" : Math.round(n).toLocaleString("en-US"));
 export const pct = (x, d = 1) => (x == null ? "–" : (x * 100).toFixed(d) + "%");
 

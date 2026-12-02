@@ -202,11 +202,19 @@ kbd {
 /* Extension buttons cost top-bar room: their labels go first, then (body.tb-ext) the brand text gives way. */
 @media (max-width: 1720px) { .btn-ext .lbl { display: none; } .btn-ext { padding: 4px 7px; } body.tb-ext .turn { display: none; } }
 @media (max-width: 1320px) and (min-width: 701px) { body.tb-ext .brand-text { display: none; } }
-/* A docked dashboard plus the minimap leave the lens dock no room on smaller desktops: drop the minimap. */
-@media (max-width: 1360px) and (min-width: 701px) {
-  body.dock-open #minimap-wrap { display: none; }
-  body.dock-open #lens-area { left: calc(12px + var(--dock-left, 0px)); }
+/* A docked dashboard (Advisor) hides the minimap so the island and Colombo banner stay unobstructed, and gives the lens dock full width. */
+body.dock-open #minimap-wrap { display: none; }
+body.dock-open #lens-area { left: calc(12px + var(--dock-left, 0px)); }
+.est-badge { font-size: 11px; color: var(--gold); opacity: .78; margin-left: 4px; cursor: help; font-weight: 600; }
+.btn-currency { font-weight: 700; font-size: 11.5px; letter-spacing: .04em; min-width: 44px; justify-content: center; }
+.btn-currency.is-lkr { border-color: var(--gold-bright); color: var(--gold-bright); }
+.minimap-reset {
+  display: flex; align-items: center; justify-content: center; gap: 5px; width: 100%; margin-top: 5px;
+  padding: 4px 6px; border-radius: 3px; cursor: pointer; font-size: 11px; letter-spacing: .04em;
+  background: rgba(0,0,0,.35); border: 1px solid rgba(201,164,92,.35); color: var(--gold-bright);
+  font-family: var(--serif); text-transform: uppercase;
 }
+.minimap-reset:hover, .minimap-reset:focus-visible { background: rgba(201,164,92,.18); border-color: var(--gold-bright); }
 
 /* ---------- tooltip ---------- */
 .tooltip {

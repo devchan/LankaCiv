@@ -245,7 +245,7 @@ export async function mount(ctx) {
       columns: [
         { key: "name", label: "State", align: "l", width: "minmax(0,1.4fr)", value: (r) => r.name, html: (r) => `${esc(r.name)}${r.row ? "" : ` <span class="sub">off map</span>`}` },
         { key: "fema", label: "Hazards", short: "Hazard Index", value: (r) => r.fema, text: (r) => (fin(r.fema) ? int(r.fema) : "–") },
-        { key: "nEvents", label: "$1B+ events", short: "$1B+ events", value: (r) => r.nEvents, text: (r) => (fin(r.nEvents) ? int(r.nEvents) : "–"), title: `Major Hydro-Meteorological Events that touched the state, ${(noaa.years || []).join("–")}` },
+        { key: "nEvents", label: "Major events", short: "Major events", value: (r) => r.nEvents, text: (r) => (fin(r.nEvents) ? int(r.nEvents) : "–"), title: `Major Hydro-Meteorological Events that touched the province, ${(noaa.years || []).join("–")}` },
         { key: "nCost", label: "Their cost", short: "Its share of the cost", value: (r) => r.nCost, text: (r) => money(r.nCost), bar: { max: Math.max(...sRows.map((r) => r.nCost || 0), 1), color: "rgba(232,119,74,.3)" }, title: `The state's share of those events' CPI-adjusted cost (${noaa.unit || "USD"})` },
       ],
       sort: { key: "nCost", dir: "desc" },
