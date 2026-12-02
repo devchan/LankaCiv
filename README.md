@@ -1,5 +1,8 @@
 # LankaCiv — Sri Lanka as a 4X Strategy Map
 
+> **Live Interactive Map:** [https://chanakadesilva.dev/lankaciv/index.html](https://chanakadesilva.dev/lankaciv/index.html)  
+> **Portfolio:** [https://chanakadesilva.dev](https://chanakadesilva.dev) · [Project Case Study](https://chanakadesilva.dev/projects/lankaciv-sri-lanka-strategy-map/) · [Engineering Blog Post](https://chanakadesilva.dev/blog/building-lankaciv-real-data-map-sri-lanka/)
+
 **LankaCiv** is an interactive, Civilization-style real-data map of **Sri Lanka**, ported end-to-end from Andrej Karpathy's MIT-licensed [`usaciv`](https://karpathy.ai/usaciv).
 
 - **4,069 Sri Lanka land hexes** (`76 × 135` pointy-top odd-r grid, `R = 2.5 km`, ~4.3 km flat-to-flat) in an Albers equal-area projection centered on Sri Lanka (`7.8731°N, 80.7718°E`).
