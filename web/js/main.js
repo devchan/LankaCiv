@@ -689,14 +689,15 @@ async function main() {
     else if (state.selectedState != null) selectState(state.selectedState, { fly: false });
     requestDraw();
   });
-  const resetViewBtn = document.getElementById("btn-reset-view");
-  if (resetViewBtn) {
-    resetViewBtn.onclick = () => {
-      const h = homeView();
-      cam.flyTo(h.x, h.y, h.s, 600);
-      userMoved = false;
-      requestDraw();
-    };
+  const resetView = () => {
+    const h = homeView();
+    cam.flyTo(h.x, h.y, h.s, 600);
+    userMoved = false;
+    requestDraw();
+  };
+  for (const id of ["btn-reset-view", "btn-reset-fab"]) {
+    const b = document.getElementById(id);
+    if (b) b.onclick = resetView;
   }
   const searchIc = document.querySelector(".search-ic");
   if (searchIc) searchIc.innerHTML = icon("search", "🔍", { size: 14 });

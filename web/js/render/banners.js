@@ -557,8 +557,9 @@ function badgeFor(badges, city) {
   return { label: b.label, color: b.color, rgb };
 }
 
-/** Population floor for a hex radius in screen px: Sri Lanka overview shows top regional hubs, close zoom everything. */
-function popFloor(Rpx) {
+/** Population floor for a hex radius in screen px: Sri Lanka overview shows top regional hubs (tighter on phones), close zoom everything. */
+function popFloor(Rpx, viewW = 1440) {
+  if (viewW < 700 && Rpx < 5) return 7.5e5;
   return Rpx < 5 ? 4e5 : Rpx < 8 ? 3e5 : Rpx < 14 ? 1.5e5 : Rpx < 24 ? 8e4 : Rpx < 40 ? 4e4 : 0;
 }
 
@@ -578,7 +579,7 @@ function popFloor(Rpx) {
 export function drawBanners(ctx, cam, w, state, yields, nation = state.nation) {
   const { grid } = w;
   const Rpx = grid.R * cam.scale;
-  const minPop = popFloor(Rpx);
+  const minPop = popFloor(Rpx, cam.w);
   const showYields = Rpx > 24;
   const L = Rpx < 8 ? LAYOUTS.compact : LAYOUTS.full;
   // count budget: about 0.3 plates per plate-sized patch of screen (the plates themselves stay well under that)

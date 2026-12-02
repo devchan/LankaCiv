@@ -398,7 +398,7 @@ body.panel-open #lens-area { right: calc(394px + var(--dock-right, 0px)); }
 /* ---------- minimap ---------- */
 #minimap-wrap { position: fixed; left: calc(12px + var(--dock-left, 0px)); bottom: 12px; z-index: 11; padding: 5px; }
 #minimap { display: block; cursor: pointer; border-radius: 3px; touch-action: none; }
-.minimap-toggle { display: none; }
+.minimap-toggle, .reset-fab { display: none; }
 
 /* ---------- modals: civilopedia + help ---------- */
 .modal { position: fixed; inset: 0; z-index: 30; background: rgba(0,0,0,.55); display: grid; place-items: center; }
@@ -484,7 +484,8 @@ body.panel-open #lens-area { right: calc(394px + var(--dock-right, 0px)); }
   #topbar::-webkit-scrollbar { display: none; }
   .brand-text { display: none; }
   .spacer { display: none; }
-  .search { flex: 0 0 160px; min-width: 160px; order: -1; margin-left: 4px; }
+  .search { flex: 0 0 148px; min-width: 148px; order: -1; margin-left: 2px; }
+  .btn-currency { order: -1; flex: none; padding: 4px 8px; min-width: 40px; }
   .brand { order: -2; }
   .search-kbd { display: none; }
   .yields { gap: 10px; }
@@ -516,8 +517,15 @@ body.panel-open #lens-area { right: calc(394px + var(--dock-right, 0px)); }
     display: grid; place-items: center; position: fixed; left: 8px; bottom: 60px; z-index: 11; width: 38px; height: 38px; padding: 0;
     cursor: pointer; color: var(--gold-bright); border-radius: 50%;
   }
+  .reset-fab {
+    display: grid; place-items: center; position: fixed; left: 8px; bottom: 106px; z-index: 11; width: 38px; height: 38px; padding: 0;
+    cursor: pointer; color: var(--gold-bright); border-radius: 50%; font-size: 18px; line-height: 1;
+  }
   body.minimap-on .minimap-toggle { bottom: auto; top: 50px; }
-  body.panel-open .minimap-toggle, body.panel-open #minimap-wrap { display: none; }
+  body.minimap-on .reset-fab { display: none; }
+  body.panel-open .minimap-toggle, body.panel-open .reset-fab, body.panel-open #minimap-wrap,
+  body.dock-open .minimap-toggle, body.dock-open .reset-fab,
+  body.cv-on .reset-fab { display: none; }
 
   #city-panel {
     top: auto; left: 0; right: 0; bottom: 0; width: auto; height: 55vh; height: 55dvh; z-index: 25;
