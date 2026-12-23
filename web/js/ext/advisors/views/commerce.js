@@ -6,6 +6,7 @@ import { barList, shareBar, stackedBars, swatchLegend, sizeLegend } from "../cor
 import { createTable } from "../core/table.js";
 import { section, tiles, segmented, sourcesHtml } from "../core/view.js";
 import { frameBox, focusPoint } from "../core/frame.js";
+import { t, tEntity, tEntityField, tPhrase } from "../../../i18n.js";
 
 // Route colours by FAF mode (original palette: ochre road, iron rail, blue water, lilac air, sea-green mixed,
 // dark copper pipeline drawn dashed).
@@ -17,7 +18,7 @@ export async function mount(ctx) {
   const { app, el, link, data } = ctx;
   const [trade, infra] = await Promise.all([app.loadData("trade"), app.loadData("infrastructure")]);
   if (!trade && !infra) {
-    el.innerHTML = `<p class="adv-empty pad">trade.json and infrastructure.json are not built, so the Master of Trade has nothing to report.</p>`;
+    el.innerHTML = `<p class="adv-empty pad">${esc(tPhrase("trade.json and infrastructure.json are not built, so the {role} has nothing to report.", { role: tEntityField("advisor", "commerce", "role", "Master of Trade") }))}</p>`;
     return {};
   }
   const grid = app.w.grid;
@@ -29,10 +30,10 @@ export async function mount(ctx) {
   const nm = trade?.national_musd || {};
   const topPort = infra?.ports?.[0], topAir = infra?.airports?.[0];
   el.insertAdjacentHTML("beforeend", tiles([
-    { label: "Domestic freight", value: fin(nm.domestic) ? money(nm.domestic * MUSD) : "–", sub: `${esc(trade?.vintage || "FAF")} · by value` },
-    { label: "Busiest port", value: topPort ? `${count3(topPort.tons)} t` : "–", sub: topPort ? topPort.name : "" },
-    { label: "Busiest airport", value: topAir ? count3(topAir.enplanements) : "–", sub: topAir ? `${topAir.id} boardings ${topAir.year}` : "" },
-  ]) + (trade ? `<p class="adv-callout">Freight values are gravity model estimates in current USD: what moves between provinces, not what each province produces. Imports ${money(nm.import * MUSD)} and exports ${money(nm.export * MUSD)} are counted separately.</p>` : ""));
+    { label: tPhrase("Domestic freight"), value: fin(nm.domestic) ? money(nm.domestic * MUSD) : "–", sub: trade?.vintage ? tPhrase("{vintage} · by value", { vintage: tPhrase(trade.vintage) }) : tPhrase("By value") },
+    { label: tPhrase("Busiest port"), value: topPort ? `${count3(topPort.tons)} t` : "–", sub: topPort ? tPhrase(topPort.name) : "" },
+    { label: tPhrase("Busiest airport"), value: topAir ? count3(topAir.enplanements) : "–", sub: topAir ? tPhrase("{id} · passengers in {year}", { id: topAir.id, year: topAir.year }) : "" },
+  ]) + (trade ? `<p class="adv-callout">${esc(tPhrase("Freight values are gravity model estimates in current USD: what moves between provinces, not what each province produces. Imports {imports} and exports {exports} are counted separately.", { imports: money(nm.import * MUSD), exports: money(nm.export * MUSD) }))}</p>` : ""));
 
   // --- trade routes ---------------------------------------------------------------------------------------------
   let routes = [], zoneById = new Map(), routeCells = new Map(), overlayOff = null;
@@ -41,9 +42,11 @@ export async function mount(ctx) {
   const rDetail = mk("div", "adv-detail");
   if (trade) {
     zoneById = new Map((trade.zones || []).map((z) => [z.id, z]));
-    const modeName = new Map((trade.modes || []).map((m) => [m.id, m.name]));
+    const modeName = new Map((trade.modes || []).map((m) => [m.id, tPhrase(m.name)]));
     const comm = trade.commodities || {};
-    const zName = (id) => zoneById.get(id)?.short || zoneById.get(id)?.name || id;
+    const commName = (key) => (comm[key] ? tPhrase(comm[key]) : "–");
+    const zName = (id) => tEntity("state", id, zoneById.get(id)?.short || zoneById.get(id)?.name || id);
+    const zFull = (id) => tPhrase(zoneById.get(id)?.name || id);
     routes = (trade.routes || []).map((r) => {
       const pts = (r.path || []).filter((c) => c >= 0 && c < grid.size).map((c) => [grid.cx(c), grid.cy(c)]);
       return { ...r, key: `${r.a}-${r.b}`, label: `${zName(r.a)} ⇄ ${zName(r.b)}`, pts, path2d: smoothPath(pts) };
@@ -52,12 +55,12 @@ export async function mount(ctx) {
     for (const list of routeCells.values()) list.sort((a, b) => b.value_musd - a.value_musd);
     const vMax = Math.max(1, ...routes.map((r) => r.value_musd));
 
-    const rBody = section(el, { title: "Trade routes", kicker: esc(trade.vintage || ""), note: `${esc(trade.rule || "")}` });
+    const rBody = section(el, { title: tPhrase("Trade routes"), kicker: tPhrase(trade.vintage || ""), note: esc(tPhrase(trade.rule || "")) });
     // Mode mix of the routes, value-weighted.
     const modeTot = {};
     for (const r of routes) for (const [m, s] of Object.entries(r.modes || {})) modeTot[m] = (modeTot[m] || 0) + (s || 0) * r.value_musd;
-    const modeParts = (trade.modes || []).map((m) => ({ key: m.id, label: m.name, value: modeTot[m.id] || 0, color: MODE_COLOR[m.id] || "#999", text: money((modeTot[m.id] || 0) * MUSD) })).filter((p) => p.value > 0);
-    rBody.insertAdjacentHTML("beforeend", `<h4 class="adv-h4">How the ${routes.length} routes' freight moves (by value)</h4>`);
+    const modeParts = (trade.modes || []).map((m) => ({ key: m.id, label: modeName.get(m.id), value: modeTot[m.id] || 0, color: MODE_COLOR[m.id] || "#999", text: money((modeTot[m.id] || 0) * MUSD) })).filter((p) => p.value > 0);
+    rBody.insertAdjacentHTML("beforeend", `<h4 class="adv-h4">${esc(tPhrase("How the {count} routes' freight moves (by value)", { count: routes.length }))}</h4>`);
     const modeBar = shareBar(rBody, {
       parts: modeParts,
       onHover: (p) => { api.modeHot = p ? p.key : null; redraw(); },
@@ -72,7 +75,7 @@ export async function mount(ctx) {
     const rHost = mk("div");
     rBody.appendChild(rHost);
     rBody.appendChild(rDetail);
-    rBody.insertAdjacentHTML("beforeend", `<p class="adv-note">${esc(trade.path_note || "")} Line width follows value; colour, the main mode (pipeline dashed).</p>${swatchLegend((trade.modes || []).filter((m) => modeTot[m.id] > 0).map((m) => ({ label: m.name, color: MODE_COLOR[m.id] })))}`);
+    rBody.insertAdjacentHTML("beforeend", `<p class="adv-note">${esc(tPhrase(trade.path_note || ""))} ${esc(tPhrase("Line width follows value; colour shows the main mode."))}</p>${swatchLegend((trade.modes || []).filter((m) => modeTot[m.id] > 0).map((m) => ({ label: modeName.get(m.id), color: MODE_COLOR[m.id] })))}`);
 
     const routeHighlight = (r) => {
       const za = zoneById.get(r.a), zb = zoneById.get(r.b);
@@ -89,10 +92,10 @@ export async function mount(ctx) {
       const vis = visibleRoutes();
       rHost.innerHTML = "";
       routeBars = barList(rHost, {
-        rank: !st.mode && !st.zone, ariaLabel: "Largest freight routes", max: vMax,
+        rank: !st.mode && !st.zone, ariaLabel: tPhrase("Largest freight routes"), max: vMax,
         rows: vis.map((r) => ({
           key: r.key, label: r.label, value: r.value_musd, text: money(r.value_musd * MUSD), color: MODE_COLOR[r.top_mode],
-          sub: `${modeName.get(r.top_mode) || r.top_mode} · ${comm[r.top_commodity] || "–"}`, full: `#${r.rank} ${zoneById.get(r.a)?.name || r.a} ⇄ ${zoneById.get(r.b)?.name || r.b}`,
+          sub: `${modeName.get(r.top_mode) || r.top_mode} · ${commName(r.top_commodity)}`, full: `#${r.rank} ${zFull(r.a)} ⇄ ${zFull(r.b)}`,
         })),
         selected: st.route?.key,
         onHover: (row) => {
@@ -102,9 +105,16 @@ export async function mount(ctx) {
         },
         onClick: (row) => selectRoute(routes.find((x) => x.key === row.key)),
       });
-      fRow.innerHTML = (st.mode ? `<span class="adv-fchip">Mode: <b>${esc(modeName.get(st.mode) || st.mode)}</b><button type="button" data-clear-mode aria-label="Clear the mode filter">✕</button></span>` : "")
-        + (st.zone ? `<span class="adv-fchip">Zone: <b>${esc(zName(st.zone))}</b> · ${vis.length} routes<button type="button" data-clear-zone aria-label="Clear the zone filter">✕</button></span>` : "");
-      if (!vis.length) rHost.innerHTML = `<p class="adv-empty">None of the ${routes.length} largest routes${st.zone ? " touches this zone" : ""}${st.mode ? " goes mainly by this mode" : ""}.</p>`;
+      fRow.innerHTML = (st.mode ? `<span class="adv-fchip">${tPhrase("Mode: {name}", { name: `<b>${esc(modeName.get(st.mode) || st.mode)}</b>` })}<button type="button" data-clear-mode aria-label="${esc(tPhrase("Clear the mode filter"))}">✕</button></span>` : "")
+        + (st.zone ? `<span class="adv-fchip">${tPhrase("Zone: {name} · {count} routes", { name: `<b>${esc(zName(st.zone))}</b>`, count: vis.length })}<button type="button" data-clear-zone aria-label="${esc(tPhrase("Clear the zone filter"))}">✕</button></span>` : "");
+      if (!vis.length) {
+        const count = routes.length;
+        const none = st.zone && st.mode ? tPhrase("None of the {count} largest routes that touch this zone goes mainly by this mode.", { count })
+          : st.zone ? tPhrase("None of the {count} largest routes touches this zone.", { count })
+          : st.mode ? tPhrase("None of the {count} largest routes goes mainly by this mode.", { count })
+          : tPhrase("No routes to show.");
+        rHost.innerHTML = `<p class="adv-empty">${esc(none)}</p>`;
+      }
       modeBar.setSelected(st.mode);
       redraw();
     };
@@ -139,37 +149,37 @@ export async function mount(ctx) {
       if (!r) { rDetail.innerHTML = ""; return; }
       const parts = Object.entries(r.modes || {}).filter(([, s]) => s > 0).sort((a, b) => b[1] - a[1]);
       rDetail.innerHTML = `<div class="adv-card-detail">
-        <h4 class="adv-h4">#${r.rank} ${esc(zoneById.get(r.a)?.name || r.a)} ⇄ ${esc(zoneById.get(r.b)?.name || r.b)}</h4>
+        <h4 class="adv-h4">#${r.rank} ${esc(zFull(r.a))} ⇄ ${esc(zFull(r.b))}</h4>
         ${tiles([
-          { label: "Value", value: money(r.value_musd * MUSD), sub: "both directions" },
-          { label: "Weight", value: `${count3(r.tons_k * 1000)} t`, sub: "metric tons" },
-          { label: "Distance", value: `${int(r.dist_km)} km`, sub: `${count3(r.tmiles_m * 1e6)} ton-km` },
+          { label: tPhrase("Value"), value: money(r.value_musd * MUSD), sub: tPhrase("both directions") },
+          { label: tPhrase("Weight"), value: `${count3(r.tons_k * 1000)} t`, sub: tPhrase("metric tons") },
+          { label: tPhrase("Distance"), value: `${int(r.dist_km)} km`, sub: tPhrase("{value} ton-km", { value: count3(r.tmiles_m * 1e6) }) },
         ])}
-        <p class="adv-note"><b>By mode:</b> ${parts.map(([m, s]) => `${esc(modeName.get(m) || m)} ${pct(s)}`).join(" · ")}. <b>Largest commodity:</b> ${esc(comm[r.top_commodity] || "–")} (among each zone pair's top five).</p>
-        <button type="button" class="adv-mini" data-unpin>Close</button></div>`;
+        <p class="adv-note">${tPhrase("By mode: {list}.", { list: parts.map(([m, s]) => `${esc(modeName.get(m) || m)} ${pct(s)}`).join(" · ") })} ${esc(tPhrase("Largest commodity: {name}.", { name: commName(r.top_commodity) }))}</p>
+        <button type="button" class="adv-mini" data-unpin>${esc(tPhrase("Close"))}</button></div>`;
       rDetail.querySelector("[data-unpin]").addEventListener("click", () => selectRoute(st.route));
     }
 
     // Zones table.
     const zBody = section(el, {
-      title: "Freight zones",
-      note: "Provincial economic zones. Value of freight that starts or ends in each province (domestic), plus international trade. Hover to outline a province's cities; click to see its routes and partners.",
+      title: tPhrase("Freight zones"),
+      note: esc(tPhrase("Provincial economic zones. Value of freight that starts or ends in each province (domestic), plus international trade. Hover to outline a province's cities; click to see its routes and partners.")),
     });
     const zoneHighlight = (z) => {
       const cells = new Set();
       for (const id of z.cities || []) for (const c of metros.byKey.get(id)?.ref.footprint || []) cells.add(c);
       if (!cells.size && z.anchor?.cell != null) cells.add(z.anchor.cell);
-      return { cells, cities: z.anchor?.city ? new Set([z.anchor.city]) : undefined, label: z.name };
+      return { cells, cities: z.anchor?.city ? new Set([z.anchor.city]) : undefined, label: tPhrase(z.name) };
     };
     const zones = (trade.zones || []).map((z) => ({ ...z, key: z.id }));
     zTable = createTable(zBody, {
-      caption: "Provincial freight zones", rank: true, maxHeight: 260, search: "Search zones",
-      searchText: (z) => `${z.name} ${(z.states || []).join(" ")}`,
+      caption: tPhrase("Provincial freight zones"), rank: true, maxHeight: 260, search: tPhrase("Search zones"),
+      searchText: (z) => `${z.name} ${tPhrase(z.name)} ${(z.states || []).join(" ")}`,
       columns: [
-        { key: "name", label: "Zone", align: "l", width: "minmax(0,1.9fr)", value: (z) => z.short || z.name, html: (z) => `${esc(z.short || z.name)} <span class="sub">${esc((z.states || []).join("–"))}</span>`, tip: (z) => z.name },
-        { key: "within", label: "Within", value: (z) => z.totals_musd?.within, text: (z) => money((z.totals_musd?.within ?? NaN) * MUSD), title: "Freight that starts and ends inside the zone" },
-        { key: "other", label: "To & from zones", short: "To & from other zones", value: (z) => z.totals_musd?.other_zones, text: (z) => money((z.totals_musd?.other_zones ?? NaN) * MUSD), bar: { max: Math.max(...zones.map((z) => z.totals_musd?.other_zones || 0), 1), color: "rgba(47,164,184,.3)" } },
-        { key: "foreign", label: "Imports + exports", short: "Foreign trade", value: (z) => (z.totals_musd ? (z.totals_musd.import || 0) + (z.totals_musd.export || 0) : null), text: (z) => (z.totals_musd ? money(((z.totals_musd.import || 0) + (z.totals_musd.export || 0)) * MUSD) : "–"), hideBelow: 380 },
+        { key: "name", label: tPhrase("Zone"), align: "l", width: "minmax(0,1.9fr)", value: (z) => z.short || z.name, html: (z) => `${esc(zName(z.id))} <span class="sub">${esc((z.states || []).join("–"))}</span>`, tip: (z) => tPhrase(z.name) },
+        { key: "within", label: tPhrase("Within"), value: (z) => z.totals_musd?.within, text: (z) => money((z.totals_musd?.within ?? NaN) * MUSD), title: tPhrase("Freight that starts and ends inside the zone") },
+        { key: "other", label: tPhrase("To & from zones"), short: esc(tPhrase("To & from other zones")), value: (z) => z.totals_musd?.other_zones, text: (z) => money((z.totals_musd?.other_zones ?? NaN) * MUSD), bar: { max: Math.max(...zones.map((z) => z.totals_musd?.other_zones || 0), 1), color: "rgba(47,164,184,.3)" } },
+        { key: "foreign", label: tPhrase("Imports + exports"), short: esc(tPhrase("Foreign trade")), value: (z) => (z.totals_musd ? (z.totals_musd.import || 0) + (z.totals_musd.export || 0) : null), text: (z) => (z.totals_musd ? money(((z.totals_musd.import || 0) + (z.totals_musd.export || 0)) * MUSD) : "–"), hideBelow: 380 },
       ],
       rows: zones, sort: { key: "other", dir: "desc" },
       onHover: (z) => link.hover(z ? zoneHighlight(z) : null),
@@ -180,12 +190,14 @@ export async function mount(ctx) {
     function drawZoneDetail() {
       const z = st.zone ? zoneById.get(st.zone) : null;
       if (!z) { zDetail.innerHTML = ""; return; }
-      zDetail.innerHTML = `<div class="adv-card-detail"><h4 class="adv-h4">${esc(z.name)}</h4>
-        <p class="adv-note">${z.kind === "rest_of_state" ? "The rest of the state outside its FAF metro zones. " : ""}${int(z.counties)} counties on the map · cities: ${(z.cities || []).slice(0, 6).map((id) => esc(metros.byKey.get(id)?.name || id)).join(", ") || "none on the map"}${(z.cities || []).length > 6 ? "…" : ""}</p>
-        <h4 class="adv-h4">Top partners (any state)</h4><div class="adv-zp"></div></div>`;
+      const cityList = (z.cities || []).slice(0, 6).map((id) => metros.byKey.get(id)?.name || id).join(", ");
+      const cities = cityList ? cityList + ((z.cities || []).length > 6 ? "…" : "") : tPhrase("none on the map");
+      zDetail.innerHTML = `<div class="adv-card-detail"><h4 class="adv-h4">${esc(tPhrase(z.name))}</h4>
+        <p class="adv-note">${esc(tPhrase("{count} districts on the map · cities: {cities}", { count: int(z.counties), cities }))}</p>
+        <h4 class="adv-h4">${esc(tPhrase("Top partner zones"))}</h4><div class="adv-zp"></div></div>`;
       barList(zDetail.querySelector(".adv-zp"), {
-        compact: true, ariaLabel: "Top partner zones",
-        rows: (z.partners || []).map(([id, v, m]) => ({ key: id, label: zoneById.get(id)?.name || `Zone ${id} (off the map)`, value: v, text: money(v * MUSD), sub: modeName.get(m) || m, color: MODE_COLOR[m] })),
+        compact: true, ariaLabel: tPhrase("Top partner zones"),
+        rows: (z.partners || []).map(([id, v, m]) => ({ key: id, label: zoneById.has(id) ? zFull(id) : tPhrase("Zone {id} (off the map)", { id }), value: v, text: money(v * MUSD), sub: modeName.get(m) || m, color: MODE_COLOR[m] })),
         onHover: (row) => { const pz = row ? zoneById.get(row.key) : null; link.hover(pz ? zoneHighlight(pz) : null); },
         onClick: (row) => { if (zoneById.has(row.key)) setZone(row.key); },
       });
@@ -259,29 +271,29 @@ export async function mount(ctx) {
   let portBars = null, airBars = null, portBubbles = null, airBubbles = null;
   if (infra) {
     const v = infra.vintage || {};
-    const pBody = section(el, { title: "Ports", kicker: esc(v.ports || ""), note: `${esc(infra.rules?.ports || "")} Bars split each port's tonnage into domestic, imports and exports.` });
+    const pBody = section(el, { title: tPhrase("Ports"), kicker: tPhrase(v.ports || ""), note: `${esc(tPhrase(infra.rules?.ports || ""))} ${esc(tPhrase("Bars split each port's tonnage into domestic, imports and exports."))}` });
     const ports = (infra.ports || []).map((p) => ({ ...p, key: `p${p.id}` }));
-    const PK = [{ key: "domestic", label: "Domestic", color: "#8fcbb8" }, { key: "imports", label: "Imports", color: "#4f9ad6" }, { key: "exports", label: "Exports", color: "#d9a457" }];
+    const PK = [{ key: "domestic", label: tPhrase("Domestic"), color: "#8fcbb8" }, { key: "imports", label: tPhrase("Imports"), color: "#4f9ad6" }, { key: "exports", label: tPhrase("Exports"), color: "#d9a457" }];
     const portHover = (p) => {
-      link.hover(p ? { cells: new Set(p.cell != null ? [p.cell] : []), label: p.name } : null);
+      link.hover(p ? { cells: new Set(p.cell != null ? [p.cell] : []), label: tPhrase(p.name) } : null);
       portBubbles?.setHot(p ? p.key : null);
     };
     portBars = stackedBars(pBody, {
-      rows: ports.slice(0, 15).map((p) => ({ key: p.key, label: p.name, sub: p.state, parts: { domestic: p.domestic, imports: p.imports, exports: p.exports }, total: p.tons, text: `${count3(p.tons)} t` })),
-      keys: PK, fmt: (x) => `${count3(x)} t`, ariaLabel: "Busiest ports by tonnage",
+      rows: ports.slice(0, 15).map((p) => ({ key: p.key, label: tPhrase(p.name), sub: p.state, parts: { domestic: p.domestic, imports: p.imports, exports: p.exports }, total: p.tons, text: `${count3(p.tons)} t` })),
+      keys: PK, fmt: (x) => `${count3(x)} t`, ariaLabel: tPhrase("Busiest ports by tonnage"),
       onHover: (x) => portHover(x ? ports.find((p) => p.key === x.row.key) : null),
       onClick: (x) => flyTo(ports.find((p) => p.key === x.row.key)),
     });
-    pBody.insertAdjacentHTML("beforeend", swatchLegend(PK) + `<p class="adv-note">All ${int(ports.length)} principal commercial &amp; regional ports in Sri Lanka (metric tons).</p>`);
+    pBody.insertAdjacentHTML("beforeend", swatchLegend(PK) + `<p class="adv-note">${esc(tPhrase("All {count} principal commercial & regional ports in Sri Lanka (metric tons).", { count: int(ports.length) }))}</p>`);
 
-    const aBody = section(el, { title: "Airports", kicker: esc(v.airports || ""), note: esc(infra.rules?.airports || "") });
+    const aBody = section(el, { title: tPhrase("Airports"), kicker: tPhrase(v.airports || ""), note: esc(tPhrase(infra.rules?.airports || "")) });
     const airports = (infra.airports || []).map((a) => ({ ...a, key: `a${a.id}` }));
     let aMode = "pax";
     const aHost = mk("div");
-    segmented(aBody, { label: "Rank by", value: aMode, options: [{ value: "pax", label: "Passengers" }, { value: "cargo", label: "Cargo" }], onChange: (x) => { aMode = x; drawAir(); } });
+    segmented(aBody, { label: tPhrase("Rank by"), value: aMode, options: [{ value: "pax", label: tPhrase("Passengers") }, { value: "cargo", label: tPhrase("Cargo") }], onChange: (x) => { aMode = x; drawAir(); } });
     aBody.appendChild(aHost);
     const airHover = (a) => {
-      link.hover(a ? { cells: new Set(a.cell != null ? [a.cell] : []), label: `${a.id} · ${a.name}` } : null);
+      link.hover(a ? { cells: new Set(a.cell != null ? [a.cell] : []), label: `${a.id} · ${tPhrase(a.name)}` } : null);
       airBubbles?.setHot(a ? a.key : null);
     };
     function drawAir() {
@@ -289,42 +301,42 @@ export async function mount(ctx) {
       const k = aMode === "pax" ? "enplanements" : "cargo_tons";
       const list = airports.filter((a) => fin(a[k])).sort((a, b) => b[k] - a[k]).slice(0, 15);
       airBars = barList(aHost, {
-        rank: true, ariaLabel: aMode === "pax" ? "Busiest airports by boardings" : "Busiest cargo airports",
+        rank: true, ariaLabel: aMode === "pax" ? tPhrase("Busiest airports by passengers") : tPhrase("Busiest cargo airports"),
         rows: list.map((a) => {
           const ch = aMode === "pax" && fin(a.enplanements_prev) && a.enplanements_prev > 0 ? a.enplanements / a.enplanements_prev - 1 : null;
           return {
-            key: a.key, label: `${a.id} ${a.city || a.name}`, full: a.name, value: a[k],
+            key: a.key, label: `${a.id} ${tPhrase(a.city || a.name)}`, full: tPhrase(a.name), value: a[k],
             text: aMode === "pax" ? count3(a[k]) : `${count3(a[k])} t`,
-            sub: aMode === "pax" ? (fin(ch) ? `${signedPct(ch)} on ${a.year - 1}` : "") : `${a.state}`,
+            sub: aMode === "pax" ? (fin(ch) ? tPhrase("{change} on {year}", { change: signedPct(ch), year: a.year - 1 }) : "") : `${a.state}`,
             tone: fin(ch) ? (ch >= 0 ? "good" : "bad") : undefined, color: AIR_COLOR,
           };
         }),
         onHover: (r) => airHover(r ? airports.find((a) => a.key === r.key) : null),
         onClick: (r) => flyTo(airports.find((a) => a.key === r.key)),
       });
-      aHost.insertAdjacentHTML("beforeend", `<p class="adv-note">${aMode === "pax" ? "Annual passengers in the year; change on the year before (AASL estimates)." : "Annual air cargo throughput in metric tons (AASL estimates)."}</p>`);
+      aHost.insertAdjacentHTML("beforeend", `<p class="adv-note">${esc(aMode === "pax" ? tPhrase("Annual passengers, with the change on the year before (estimates based on AASL publications).") : tPhrase("Annual air cargo throughput in metric tons (estimates based on AASL publications)."))}</p>`);
     }
     drawAir();
 
     // On the map: circles for ports (tons) and airports (boardings or cargo).
-    const mBody = section(el, { title: "On the map" });
+    const mBody = section(el, { title: tPhrase("On the map") });
     let show = "both";
     segmented(mBody, {
-      label: "Show", value: show,
-      options: [{ value: "both", label: "Ports & airports" }, { value: "ports", label: "Ports" }, { value: "air", label: "Airports" }, { value: "none", label: "Routes only" }],
+      label: tPhrase("Show"), value: show,
+      options: [{ value: "both", label: tPhrase("Ports & airports") }, { value: "ports", label: tPhrase("Ports") }, { value: "air", label: tPhrase("Airports") }, { value: "none", label: tPhrase("Routes only") }],
       onChange: (x) => { show = x; drawSites(); },
     });
     const sizeBox = mk("div");
     mBody.appendChild(sizeBox);
     portBubbles = ctx.bubbles("ports", {
       rMax: 20, alpha: 0.5,
-      tip: (b) => `<b>${esc(b.it.name)}</b><br>Port · <b>${count3(b.it.tons)} t</b> (${b.it.year}) · rank ${b.it.rank}<br><span class="sub">domestic ${count3(b.it.domestic)} · imports ${count3(b.it.imports)} · exports ${count3(b.it.exports)}</span>`,
+      tip: (b) => `<b>${esc(tPhrase(b.it.name))}</b><br>${tPhrase("Port · {tons} ({year}) · rank {rank}", { tons: `<b>${count3(b.it.tons)} t</b>`, year: b.it.year, rank: b.it.rank })}<br><span class="sub">${esc(tPhrase("domestic {domestic} · imports {imports} · exports {exports}", { domestic: count3(b.it.domestic), imports: count3(b.it.imports), exports: count3(b.it.exports) }))}</span>`,
       onHover: (b) => portBars?.setHot(b ? b.key : null),
       onClick: (b) => { portBars?.setHot(b.key); flyTo(b.it); },
     });
     airBubbles = ctx.bubbles("airports", {
       rMax: 16, alpha: 0.5,
-      tip: (b) => `<b>${esc(b.it.id)} · ${esc(b.it.name)}</b><br>${esc(infra.hubs?.[b.it.hub] || "Cargo airport")} · <b>${count3(b.it.enplanements)}</b> passengers${fin(b.it.cargo_tons) ? `<br><span class="sub">air cargo ${count3(b.it.cargo_tons)} t</span>` : ""}`,
+      tip: (b) => `<b>${esc(b.it.id)} · ${esc(tPhrase(b.it.name))}</b><br>${esc(infra.hubs?.[b.it.hub] ? tPhrase(infra.hubs[b.it.hub]) : tPhrase("Cargo airport"))} · ${tPhrase("{count} passengers", { count: `<b>${count3(b.it.enplanements)}</b>` })}${fin(b.it.cargo_tons) ? `<br><span class="sub">${esc(tPhrase("air cargo {tons} t", { tons: count3(b.it.cargo_tons) }))}</span>` : ""}`,
       onHover: (b) => airBars?.setHot(b ? b.key : null),
       onClick: (b) => { airBars?.setHot(b.key); flyTo(b.it); },
     });
@@ -332,20 +344,21 @@ export async function mount(ctx) {
       const pMax = Math.max(1, ...ports.map((p) => p.tons || 0)), aMax = Math.max(1, ...airports.map((a) => a.enplanements || 0));
       portBubbles.set(show === "both" || show === "ports" ? ports.filter((p) => fin(p.tons)).map((p) => ({ key: p.key, x: p.x, y: p.y, value: p.tons, color: PORT_COLOR, it: p })) : [], { vMax: pMax });
       airBubbles.set(show === "both" || show === "air" ? airports.filter((a) => fin(a.enplanements) && a.hub && a.hub !== "N").map((a) => ({ key: a.key, x: a.x, y: a.y, value: a.enplanements, color: AIR_COLOR, it: a })) : [], { vMax: aMax });
-      sizeBox.innerHTML = (show === "both" || show === "ports" ? sizeLegend([10e6, 100e6], (x) => 20 * Math.sqrt(x / pMax), (x) => `${count3(x)} t`, "Ports (blue): tonnage") : "")
-        + (show === "both" || show === "air" ? sizeLegend([1e6, 20e6], (x) => 16 * Math.sqrt(x / aMax), (x) => count3(x), "Airports (gold): boardings, hubs only") : "");
+      sizeBox.innerHTML = (show === "both" || show === "ports" ? sizeLegend([10e6, 100e6], (x) => 20 * Math.sqrt(x / pMax), (x) => `${count3(x)} t`, tPhrase("Ports (blue): tonnage")) : "")
+        + (show === "both" || show === "air" ? sizeLegend([1e6, 20e6], (x) => 16 * Math.sqrt(x / aMax), (x) => count3(x), tPhrase("Airports (gold): passengers, domestic airports not shown")) : "");
     }
     drawSites();
 
     // Roads and rail: the counts and rules (the map-art layers draw them; switches live in the Map menu).
-    const nBody = section(el, { title: "Roads and rails", open: false });
+    const nBody = section(el, { title: tPhrase("Roads and rails"), open: false });
     const nRoad = [0, 0], nRail = [0, 0];
     for (const r of infra.roads || []) nRoad[r[2]] = (nRoad[r[2]] || 0) + 1;
     for (const r of infra.rail || []) nRail[r[2]] = (nRail[r[2]] || 0) + 1;
     const toggles = (() => { try { return app.ui.mapToggles?.() || []; } catch { return []; } })();
-    nBody.innerHTML = `<p class="adv-note">${(infra.road_classes || []).map((c, i) => `<b>${esc(c.name)}</b>: ${int(nRoad[i] || 0)} hex links`).join(" · ")}<br>${(infra.rail_tiers || []).map((c, i) => `<b>${esc(c.name)}</b>: ${int(nRail[i] || 0)} hex links`).join(" · ")}</p>
-      <p class="adv-note">${esc(infra.rules?.roads || "")}</p><p class="adv-note">${esc(infra.rules?.rail || "")}</p>
-      ${toggles.length ? `<p class="adv-note">Switch the road, rail and site art on or off from the <b>Map</b> menu beside Resources.</p>` : ""}`;
+    const linkCounts = (list, n) => (list || []).map((c, i) => tPhrase("{name}: {count} hex links", { name: `<b>${esc(tPhrase(c.name))}</b>`, count: int(n[i] || 0) })).join(" · ");
+    nBody.innerHTML = `<p class="adv-note">${linkCounts(infra.road_classes, nRoad)}<br>${linkCounts(infra.rail_tiers, nRail)}</p>
+      <p class="adv-note">${esc(tPhrase(infra.rules?.roads || ""))}</p><p class="adv-note">${esc(tPhrase(infra.rules?.rail || ""))}</p>
+      ${toggles.length ? `<p class="adv-note">${tPhrase("Switch the road, rail and site art on or off from the {map} menu beside {resources}.", { map: `<b>${esc(t("topbar.mapLayers"))}</b>`, resources: esc(t("lenses.resources")) })}</p>` : ""}`;
   }
   function flyTo(p) {
     if (!p) return;
@@ -353,12 +366,11 @@ export async function mount(ctx) {
   }
 
   el.insertAdjacentHTML("beforeend", sourcesHtml(data, [...(trade?.sources || []), ...(infra?.sources || [])], [
-    "Corridor values are gravity model estimates for 2024 in current USD and thousand metric tons; routes follow real OpenStreetMap expressways, A-grade highways and Sri Lanka Railways.",
-    "Routes represent inter-provincial economic corridors routed along real OpenStreetMap expressways, A-grade highways, and Sri Lanka Railways.",
-    "Rest-of-state zones are drawn from their largest city, though the flow comes from the whole region.",
-    "Port throughput and airport passenger figures are public SLPA/AASL estimates placed at real port/airport coordinates.",
-    "Natural Earth roads and rails are map art, not statistics: an older, simplified alignment holding about half the real rail network.",
-  ]));
+    tPhrase("Corridor values are gravity model estimates for 2024 in current USD and thousand metric tons; routes follow real OpenStreetMap expressways, A-grade highways and Sri Lanka Railways."),
+    tPhrase("Routes represent inter-provincial economic corridors routed along real OpenStreetMap expressways, A-grade highways, and Sri Lanka Railways."),
+    tPhrase("Port and airport figures are estimates based on SLPA/AASL publications."),
+    tPhrase("Roads and rail on the map come from OpenStreetMap."),
+  ].map(esc)));
 
   return {
     onMapHover(h) {

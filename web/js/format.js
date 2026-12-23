@@ -1,3 +1,5 @@
+import { tMeta } from "./i18n.js";
+
 export const LKR_PER_USD = 300;
 const CURR_KEY = "lankaciv.currency";
 let currentCurrency = (() => {
@@ -6,7 +8,7 @@ let currentCurrency = (() => {
 const currListeners = new Set();
 
 export const getCurrency = () => currentCurrency;
-export const currencyPrefix = () => (currentCurrency === "LKR" ? "Rs." : "US$");
+export const currencyPrefix = () => (currentCurrency === "LKR" ? tMeta("currencyLkr", "Rs.") : tMeta("currencyUsd", "US$"));
 export const convertUsd = (n) => (n == null ? null : currentCurrency === "LKR" ? n * LKR_PER_USD : n);
 
 export function setCurrency(code) {

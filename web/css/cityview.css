@@ -1,6 +1,14 @@
 /* City View (web/js/ext/cityView): the city screen dock, the map legend and the quick panel's "Open City View"
    button. Uses the palette in style.css (--gold, --gold-bright, --ink, --panel, --serif …). --sc = state colour. */
 
+html[lang="si"] .cv-dock *, html[lang="ta"] .cv-dock *,
+html[lang="si"] .cv-open, html[lang="ta"] .cv-open,
+html[lang="si"] .cv-plink button, html[lang="ta"] .cv-plink button {
+  letter-spacing: 0 !important;
+  text-transform: none !important;
+}
+html[lang="si"] .cv-name, html[lang="ta"] .cv-name { line-height: 1.28; }
+
 /* ---------- "Open City View" on the quick city panel ---------- */
 .cv-open {
   display: flex; align-items: center; gap: 8px; width: 100%; margin-top: 10px; padding: 7px 10px; cursor: pointer;

@@ -1430,7 +1430,8 @@ const MOTIF_PAINT = {
 
 // --- plaques --------------------------------------------------------------------------------------------------------
 
-const PLAQUE_FONT = '"Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif';
+const PLAQUE_FONT = '"Palatino Linotype", Palatino, "Book Antiqua", Georgia, "Noto Sans Sinhala", "Noto Sans Tamil", serif';
+const PLAQUE_SUB_FONT = '-apple-system, system-ui, "Noto Sans Sinhala", "Noto Sans Tamil", sans-serif';
 
 /**
  * A name plate centred under (x, y) in screen css px (call with a screen transform): dark bronze plate, gold rim, the
@@ -1439,11 +1440,12 @@ const PLAQUE_FONT = '"Palatino Linotype", Palatino, "Book Antiqua", Georgia, ser
  */
 export function drawPlaque(ctx, text, x, y, { kind = "landmark", sub = "", scale = 1, measureOnly = false } = {}) {
   const fs = 10.5 * scale, fs2 = 9 * scale;
+  if ("letterSpacing" in ctx) ctx.letterSpacing = "0px";
   ctx.font = `600 ${fs.toFixed(1)}px ${PLAQUE_FONT}`;
   const tw = ctx.measureText(text).width;
   let sw = 0;
   if (sub) {
-    ctx.font = `${fs2.toFixed(1)}px -apple-system, system-ui, sans-serif`;
+    ctx.font = `${fs2.toFixed(1)}px ${PLAQUE_SUB_FONT}`;
     sw = ctx.measureText(sub).width;
   }
   const w = Math.max(tw, sw) + 14 * scale, h = (sub ? 27 : 16) * scale;
@@ -1471,7 +1473,7 @@ export function drawPlaque(ctx, text, x, y, { kind = "landmark", sub = "", scale
   ctx.fillStyle = "#f6e7bf";
   ctx.fillText(text, x, y0 + 8.4 * scale);
   if (sub) {
-    ctx.font = `${fs2.toFixed(1)}px -apple-system, system-ui, sans-serif`;
+    ctx.font = `${fs2.toFixed(1)}px ${PLAQUE_SUB_FONT}`;
     ctx.fillStyle = "#c9b98f";
     ctx.fillText(sub, x, y0 + 19.6 * scale);
   }

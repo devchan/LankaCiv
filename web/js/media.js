@@ -1,5 +1,6 @@
 // Sri Lankan authentic logos, provincial flags, and 4X-illustrated Wonder & City media registry.
 import { esc } from "./format.js";
+import { t, tEntity, tPhrase } from "./i18n.js";
 
 export const BRAND_CREST = "assets/brand/lankaciv-crest.svg";
 export const NATIONAL_FLAG = "assets/flags/LK.svg";
@@ -51,7 +52,7 @@ export function flagImg(abbr, { cls = "lk-flag", alt = "" } = {}) {
   const code = String(abbr || "").toUpperCase();
   const file = FLAG_FILES[code];
   if (!file) return "";
-  const label = alt || (code === "LK" ? "Flag of Sri Lanka" : `${code} Province flag`);
+  const label = alt || (code === "LK" ? t("panel.flagOfSriLanka") : t("panel.flagOf", { name: tEntity("state", code, code) }));
   return `<img class="${cls}" src="assets/flags/${file}" alt="${esc(label)}" loading="lazy">`;
 }
 
@@ -87,10 +88,10 @@ export function provinceMedia(abbr) {
 export function heroBannerHtml(media, { flag = "", badge = "" } = {}) {
   if (!media?.src) return "";
   return `<div class="lk-hero">
-    <img class="lk-hero-img" src="${esc(media.src)}" alt="${esc(media.caption || "")}" loading="lazy">
+    <img class="lk-hero-img" src="${esc(media.src)}" alt="${esc(tPhrase(media.caption || ""))}" loading="lazy">
     <div class="lk-hero-scrim" aria-hidden="true"></div>
     ${flag ? `<div class="lk-hero-flag">${flag}</div>` : ""}
     ${badge ? `<div class="lk-hero-badge">${esc(badge)}</div>` : ""}
-    ${media.caption ? `<div class="lk-hero-cap">${esc(media.caption)}</div>` : ""}
+    ${media.caption ? `<div class="lk-hero-cap">${esc(tPhrase(media.caption))}</div>` : ""}
   </div>`;
 }

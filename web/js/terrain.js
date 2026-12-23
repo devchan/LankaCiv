@@ -1,6 +1,7 @@
 // Terrain tables. world.json v2 ships its own `tables` (water / relief / cover); these are the fallbacks used
 // when a field is missing, and the v1 `terrain` codes, which are translated into the v2 arrays.
 import { parseHex } from "./color.js";
+import { tEntity } from "./i18n.js";
 
 // v1 terrain codes (pipeline/build/world.py before v2). Only used to derive water/relief from old files.
 export const V1_TERRAIN = [
@@ -72,6 +73,12 @@ export function elevColor(elev) {
     }
   }
   return ELEV_STOPS[ELEV_STOPS.length - 1][1];
+}
+
+export function terrainName(kind, id, fallback = "") {
+  const map = { water: "terrainWater", relief: "terrainRelief", cover: "terrainCover" }[kind];
+  if (!map) return fallback;
+  return tEntity(map, id, fallback);
 }
 
 export const OCEAN_DEEP = parseHex("#0d2a47");

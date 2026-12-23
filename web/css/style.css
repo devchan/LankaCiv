@@ -6,9 +6,26 @@
   --panel: rgba(16, 25, 35, 0.98);
   --panel-2: rgba(28, 41, 56, 0.98);
   --line: rgba(201, 164, 92, 0.55);
-  --serif: "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
-  --sans: -apple-system, "Segoe UI", system-ui, sans-serif;
+  --serif: "Palatino Linotype", Palatino, "Book Antiqua", Georgia, "Noto Sans Sinhala", "Noto Sans Tamil", serif;
+  --sans: -apple-system, "Segoe UI", system-ui, "Noto Sans Sinhala", "Noto Sans Tamil", sans-serif;
   --topbar-h: 40px;
+}
+
+html[lang="si"] {
+  --sans: "Noto Sans Sinhala", "Iskoola Pota", "Nirmala UI", -apple-system, "Segoe UI", system-ui, sans-serif;
+  --serif: "Noto Sans Sinhala", "Iskoola Pota", "Nirmala UI", Georgia, serif;
+}
+html[lang="ta"] {
+  --sans: "Noto Sans Tamil", "Latha", "Nirmala UI", -apple-system, "Segoe UI", system-ui, sans-serif;
+  --serif: "Noto Sans Tamil", "Latha", "Nirmala UI", Georgia, serif;
+}
+html[lang="si"] *, html[lang="ta"] * {
+  letter-spacing: 0 !important;
+  text-transform: none !important;
+}
+html[lang="si"] h1, html[lang="si"] h2, html[lang="si"] h3,
+html[lang="ta"] h1, html[lang="ta"] h2, html[lang="ta"] h3 {
+  line-height: 1.3;
 }
 
 * { box-sizing: border-box; }
@@ -206,6 +223,8 @@ kbd {
 body.dock-open #minimap-wrap { display: none; }
 body.dock-open #lens-area { left: calc(12px + var(--dock-left, 0px)); }
 .est-badge { font-size: 11px; color: var(--gold); opacity: .78; margin-left: 4px; cursor: help; font-weight: 600; }
+.btn-lang { font-weight: 700; font-size: 11.5px; letter-spacing: .04em; min-width: 40px; justify-content: center; }
+.btn-lang.is-indic { border-color: var(--gold-bright); color: var(--gold-bright); }
 .btn-currency { font-weight: 700; font-size: 11.5px; letter-spacing: .04em; min-width: 44px; justify-content: center; }
 .btn-currency.is-lkr { border-color: var(--gold-bright); color: var(--gold-bright); }
 .minimap-reset {
@@ -485,7 +504,7 @@ body.panel-open #lens-area { right: calc(394px + var(--dock-right, 0px)); }
   .brand-text { display: none; }
   .spacer { display: none; }
   .search { flex: 0 0 148px; min-width: 148px; order: -1; margin-left: 2px; }
-  .btn-currency { order: -1; flex: none; padding: 4px 8px; min-width: 40px; }
+  .btn-lang, .btn-currency { order: -1; flex: none; padding: 4px 8px; min-width: 38px; }
   .brand { order: -2; }
   .search-kbd { display: none; }
   .yields { gap: 10px; }

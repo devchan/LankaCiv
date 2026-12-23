@@ -1,6 +1,8 @@
 // Share popover: copy a link to the current view, or download a 1600×900 PNG of it with a caption strip.
 import { drawIcon, hasIcon } from "../icons.js";
 import { icon } from "../ui/icon.js";
+import { esc } from "../format.js";
+import { t, tEntityField, getLocale, onLocaleChange } from "../i18n.js";
 
 // The address printed on shared images. Set it to the published site (e.g. "example.com/us-atlas"); when left
 // empty, the page's own host and path are used, except on a local dev server, where SITE_FALLBACK is printed.
@@ -23,8 +25,8 @@ export function siteLabel() {
 export const IMG_W = 1600;
 export const IMG_H = 900;
 export const CAPTION_H = 118;
-const SERIF = '"Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif';
-const SANS = '-apple-system, "Segoe UI", system-ui, sans-serif';
+const SERIF = '"Palatino Linotype", Palatino, "Book Antiqua", Georgia, "Noto Sans Sinhala", "Noto Sans Tamil", serif';
+const SANS = '-apple-system, "Segoe UI", system-ui, "Noto Sans Sinhala", "Noto Sans Tamil", sans-serif';
 const CREDIT = "Data: GADM v4.1, OpenStreetMap, Copernicus DEM, World Bank, DCS/CBSL Est.";
 
 async function copyText(text) {
@@ -111,15 +113,16 @@ export function composeImage(info, { height = IMG_H } = {}) {
   ctx.fill();
   star(ctx, ex, cy + 1, 14, 6, "#ffbe29");
 
+  const indic = getLocale() !== "en";
   ctx.textBaseline = "alphabetic";
   ctx.fillStyle = "#ecd08e";
   ctx.font = `bold 36px ${SERIF}`;
-  spaced(ctx, 5);
-  ctx.fillText("SRI LANKA", 112, cy + 2);
+  spaced(ctx, indic ? 0 : 5);
+  ctx.fillText(t("share.countryTitle"), 112, cy + 2);
   spaced(ctx, 0);
   ctx.fillStyle = "#b9ab88";
-  ctx.font = `italic 17px ${SERIF}`;
-  ctx.fillText("LankaCiv · A strategy-map atlas of Sri Lanka", 114, cy + 28);
+  ctx.font = `${indic ? "" : "italic "}17px ${SERIF}`;
+  ctx.fillText(t("share.terrainView"), 114, cy + 28);
 
   // Lens + legend ramp
   const mx = 640;
@@ -129,8 +132,9 @@ export function composeImage(info, { height = IMG_H } = {}) {
   if (lensIcon) drawIcon(ctx, lensIcon, mx + 20, cy - 16, 40, { shadow: true });
   ctx.fillStyle = "#ecd08e";
   ctx.font = `24px ${SERIF}`;
-  spaced(ctx, 1.5);
-  ctx.fillText((lens ? lens.name : "Terrain").toUpperCase() + (lens ? " LENS" : ""), mx + 50, cy - 8);
+  spaced(ctx, indic ? 0 : 1.5);
+  const lensTitle = lens ? tEntityField("lens", lens.id, "name", lens.name) : t("lenses.terrain");
+  ctx.fillText(indic ? (lens ? t("lenses.lensSuffix", { name: lensTitle }) : lensTitle) : lensTitle.toUpperCase() + (lens ? " LENS" : ""), mx + 50, cy - 8);
   spaced(ctx, 0);
   if (lens?.ramp?.length) {
     const rx = mx + 50, ry = cy + 4, rw = 330, rh = 12;
@@ -150,7 +154,7 @@ export function composeImage(info, { height = IMG_H } = {}) {
   } else {
     ctx.font = `15px ${SANS}`;
     ctx.fillStyle = "#b9ab88";
-    ctx.fillText("Land cover, relief, rivers and resources", mx + 50, cy + 16);
+    ctx.fillText(t("share.terrainView"), mx + 50, cy + 16);
   }
 
   // Selection, credits, site
@@ -160,8 +164,9 @@ export function composeImage(info, { height = IMG_H } = {}) {
   if (sel?.name) {
     ctx.font = `13px ${SANS}`;
     ctx.fillStyle = "#b9ab88";
-    spaced(ctx, 2);
-    ctx.fillText(sel.kind === "state" ? "STATE" : "CITY", rx, cy - 30);
+    spaced(ctx, indic ? 0 : 2);
+    const kindTxt = sel.kind === "state" ? t("panel.province") : t("panel.city");
+    ctx.fillText(indic ? kindTxt : kindTxt.toUpperCase(), rx, cy - 30);
     spaced(ctx, 0);
     ctx.font = `bold 24px ${SERIF}`;
     ctx.fillStyle = "#f3e6c4";
@@ -169,10 +174,10 @@ export function composeImage(info, { height = IMG_H } = {}) {
   }
   ctx.font = `14px ${SANS}`;
   ctx.fillStyle = "#b9ab88";
-  ctx.fillText(CREDIT, rx, cy + 20);
+  ctx.fillText(t("share.credit"), rx, cy + 20);
   ctx.font = `bold 17px ${SERIF}`;
   ctx.fillStyle = "#c9a45c";
-  spaced(ctx, 1);
+  spaced(ctx, indic ? 0 : 1);
   ctx.fillText(siteLabel(), rx, cy + 42);
   spaced(ctx, 0);
   ctx.textAlign = "left";
@@ -212,14 +217,18 @@ export function initShare(opts) {
   if (!btn || !pop) return { close() {}, get isOpen() { return false; } };
   let restore = null;
 
-  pop.innerHTML = `
-    <div class="sp-title">Share this view</div>
-    <button class="sp-item" data-act="copy">${icon("share", "🔗", { size: 16 })}<span>Copy link</span></button>
-    <button class="sp-item" data-act="image">${icon("terrain", "🖼️", { size: 16 })}<span>Download image <span class="muted">1600×900 PNG</span></span></button>
-    <div class="sp-status" role="status" aria-live="polite"></div>
-    <input class="sp-url" type="text" readonly hidden aria-label="Link to this view">`;
-  const status = pop.querySelector(".sp-status");
-  const urlBox = pop.querySelector(".sp-url");
+  function renderPop() {
+    pop.innerHTML = `
+      <div class="sp-title">${esc(t("share.title"))}</div>
+      <button class="sp-item" data-act="copy">${icon("share", "🔗", { size: 16 })}<span>${esc(t("share.copyLink"))}</span></button>
+      <button class="sp-item" data-act="image">${icon("terrain", "🖼️", { size: 16 })}<span>${esc(t("share.downloadPng"))} <span class="muted">${esc(t("share.pngHint"))}</span></span></button>
+      <div class="sp-status" role="status" aria-live="polite"></div>
+      <input class="sp-url" type="text" readonly hidden aria-label="${esc(t("share.title"))}">`;
+  }
+  renderPop();
+  onLocaleChange(renderPop);
+  const status = () => pop.querySelector(".sp-status");
+  const urlBox = () => pop.querySelector(".sp-url");
 
   function position() {
     const r = btn.getBoundingClientRect();
@@ -229,8 +238,8 @@ export function initShare(opts) {
   }
   function open() {
     restore = document.activeElement;
-    status.textContent = "";
-    urlBox.hidden = true;
+    status().textContent = "";
+    urlBox().hidden = true;
     pop.hidden = false;
     btn.setAttribute("aria-expanded", "true");
     position();
@@ -255,17 +264,18 @@ export function initShare(opts) {
       opts.beforeCopy?.();
       const link = location.href;
       if (await copyText(link)) {
-        status.textContent = "Link copied to the clipboard";
-        opts.onToast?.("Link copied");
+        status().textContent = t("share.linkCopied");
+        opts.onToast?.(t("share.linkCopied"));
       } else {
-        status.textContent = "Copy this link:";
-        urlBox.hidden = false;
-        urlBox.value = link;
-        urlBox.focus();
-        urlBox.select();
+        status().textContent = t("share.copyFailed");
+        const ub = urlBox();
+        ub.hidden = false;
+        ub.value = link;
+        ub.focus();
+        ub.select();
       }
     } else if (b.dataset.act === "image") {
-      status.textContent = "Drawing the map…";
+      status().textContent = t("share.saving");
       await new Promise((r) => setTimeout(r, 30)); // let the status paint
       try {
         const cv = composeImage(opts.getInfo());
@@ -278,10 +288,10 @@ export function initShare(opts) {
         a.click();
         a.remove();
         setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-        status.textContent = `Saved ${a.download}`;
+        status().textContent = t("share.saved");
       } catch (err) {
         console.warn(err);
-        status.textContent = "Could not create the image in this browser.";
+        status().textContent = "Could not create the image in this browser.";
       }
     }
   });

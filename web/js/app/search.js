@@ -1,12 +1,20 @@
-// Top-bar search over cities and states: prefix matches first, then word-prefix, then substring; ties by population.
+// Top-bar search over cities, provinces, and DS divisions: prefix matches first, then word-prefix, then substring; ties by population.
 import { esc, popShort } from "../format.js";
+import { t, tEntity, getAllEntityNames, onLocaleChange, tPhrase } from "../i18n.js";
 import { icon } from "../ui/icon.js";
 
-const norm = (s) => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+const norm = (s) =>
+  String(s || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .normalize("NFC")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{M}\p{N}]+/gu, " ")
+    .trim();
 const MAX = 8;
 
 /**
- * opts: {cities, states (list of {name, abbr, population?}), onPick({kind:'city'|'state', city?, index?})}
+ * opts: {cities, states (list of {fips?, name, abbr, population?}), dsDivisions?, onPick({kind:'city'|'state'|'ds', ...})}
  */
 export function initSearch(opts) {
   const input = document.getElementById("search-input");
@@ -14,24 +22,52 @@ export function initSearch(opts) {
   if (!input || !box) return { focus() {}, close() {}, get isOpen() { return false; } };
   // The full placeholder only fits the wide search box; narrower ones say just "Search".
   const narrow = matchMedia("(max-width: 1120px)");
-  const setPlaceholder = () => (input.placeholder = narrow.matches ? "Search" : "Search cities, provinces & DS");
+  const setPlaceholder = () => {
+    input.placeholder = narrow.matches ? t("topbar.searchPlaceholderShort") : t("topbar.searchPlaceholder");
+  };
   setPlaceholder();
   narrow.addEventListener?.("change", setPlaceholder);
 
   const entries = [];
   for (const c of opts.cities || []) {
-    entries.push({ kind: "city", city: c, name: c.name, n: norm(c.name), full: norm(c.full), pop: c.population || 0,
-      sub: c.full || "", label: c.name });
+    const names = getAllEntityNames("city", c.id, c.name).map(norm).filter(Boolean);
+    entries.push({
+      kind: "city", city: c, id: c.id, name: c.name, names,
+      full: norm([c.full, ...getAllEntityNames("city", c.id, c.name)].filter(Boolean).join(" ")),
+      pop: c.population || 0,
+      get sub() { return tPhrase(c.full || ""); },
+      get label() { return tEntity("city", c.id, c.name); },
+    });
   }
   (opts.states || []).forEach((s, index) => {
     if (!s) return;
-    entries.push({ kind: "state", index, name: s.name, n: norm(s.name), full: norm(s.abbr), abbr: (s.abbr || "").toLowerCase(),
-      pop: s.population || 0, sub: "Province", label: s.name });
+    const key = s.fips || s.abbr || "";
+    const names = getAllEntityNames("state", key, s.name).map(norm).filter(Boolean);
+    entries.push({
+      kind: "state", index, key, name: s.name, names,
+      full: norm([s.abbr, ...getAllEntityNames("state", key, s.name)].filter(Boolean).join(" ")),
+      abbr: (s.abbr || "").toLowerCase(),
+      pop: s.population || 0,
+      get sub() { return t("search.provinceSub"); },
+      get label() { return tEntity("state", key, s.name); },
+    });
   });
   (opts.dsDivisions || []).forEach((ds) => {
     if (!ds || ds.cell == null || ds.cell < 0) return;
-    entries.push({ kind: "ds", cell: ds.cell, name: ds.name, n: norm(ds.name), full: norm(`${ds.name} ${ds.districtName || ""}`),
-      pop: 1, sub: `DS Division · ${ds.districtName || ds.province || ""}`, label: ds.name });
+    const regionNames = [
+      ...getAllEntityNames("county", ds.district || "", ds.districtName || ""),
+      ...getAllEntityNames("state", ds.province || "", ds.province || ""),
+    ];
+    entries.push({
+      kind: "ds", cell: ds.cell, name: ds.name, names: [norm(ds.name)],
+      full: norm([ds.name, ds.districtName, ds.province, ...regionNames].filter(Boolean).join(" ")),
+      pop: 1,
+      get sub() {
+        const reg = ds.district ? tEntity("county", ds.district, ds.districtName || ds.province || "") : (ds.districtName || ds.province || "");
+        return t("search.dsSub", { region: reg });
+      },
+      label: ds.name,
+    });
   });
 
   let results = [];
@@ -39,10 +75,16 @@ export function initSearch(opts) {
 
   function score(e, q) {
     if (e.abbr && e.abbr === q) return 0;
-    if (e.n.startsWith(q)) return e.n === q ? 0 : 1;
-    if ((" " + e.n).includes(" " + q)) return 2;
+    let best = Infinity;
+    for (const n of e.names) {
+      if (n === q) return 0;
+      if (n.startsWith(q)) best = Math.min(best, 1);
+      else if ((" " + n).includes(" " + q)) best = Math.min(best, 2);
+      else if (n.includes(q)) best = Math.min(best, 4);
+    }
+    if (best < 3) return best;
     if ((" " + e.full).includes(" " + q)) return 3;
-    if (e.n.includes(q)) return 4;
+    if (best <= 4) return best;
     if (e.full.includes(q)) return 5;
     return -1;
   }
@@ -69,7 +111,7 @@ export function initSearch(opts) {
 
   function render() {
     if (!results.length) {
-      box.innerHTML = input.value.trim() ? `<div class="sr-empty">No city, province or DS division matches “${esc(input.value.trim())}”</div>` : "";
+      box.innerHTML = input.value.trim() ? `<div class="sr-empty">${esc(t("search.empty", { query: input.value.trim() }))}</div>` : "";
       box.hidden = !input.value.trim();
       input.setAttribute("aria-expanded", String(!box.hidden));
       input.removeAttribute("aria-activedescendant");
@@ -158,6 +200,10 @@ export function initSearch(opts) {
     }
   });
   window.addEventListener("resize", () => !box.hidden && position());
+  onLocaleChange(() => {
+    setPlaceholder();
+    if (!box.hidden) render();
+  });
 
   return {
     focus() {

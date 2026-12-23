@@ -20,60 +20,64 @@
   <meta name="twitter:title" content="LankaCiv — Sri Lanka as a strategy-game map">
   <meta name="twitter:description" content="Real Sri Lanka drawn like a 4X strategy map, from public geospatial data.">
   <meta name="twitter:image" content="https://chanakadesilva.dev/lankaciv/assets/brand/og-lankaciv.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Sinhala:wght@400;600;700&family=Noto+Sans+Tamil:wght@400;600;700&display=swap">
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
   <header id="topbar">
-    <div class="brand" title="LankaCiv — Sri Lanka Strategy Map"><img class="brand-crest" src="assets/brand/lankaciv-crest.svg" alt="" width="24" height="24"><span class="brand-text">LankaCiv</span></div>
-    <div id="yields" class="yields" aria-label="National yields"></div>
+    <div class="brand" data-i18n-title="topbar.brandTitle" title="LankaCiv — Sri Lanka Strategy Map"><img class="brand-crest" src="assets/brand/lankaciv-crest.svg" alt="" width="24" height="24"><span class="brand-text" data-i18n="topbar.brand">LankaCiv</span></div>
+    <div id="yields" class="yields" data-i18n-aria="topbar.yieldsAria" aria-label="National yields"></div>
     <div class="spacer"></div>
     <div class="search" role="search">
       <span class="search-ic" aria-hidden="true"></span>
       <input id="search-input" type="search" placeholder="Search cities, provinces &amp; DS" autocomplete="off" spellcheck="false"
-        role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="search-results" aria-label="Search cities, provinces and DS divisions (/ or Ctrl K)">
+        role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="search-results" data-i18n-aria="topbar.searchAria" aria-label="Search cities, provinces and DS divisions (/ or Ctrl K)">
       <kbd class="search-kbd" aria-hidden="true">/</kbd>
     </div>
     <div id="turn" class="turn"></div>
-    <button id="btn-currency" class="btn btn-currency" aria-label="Switch currency between USD and LKR" title="Toggle display currency: US$ (ISO) ⇄ Rs. (LKR)">US$</button>
+    <button id="btn-lang" class="btn btn-lang" data-i18n-aria="topbar.langAria" data-i18n-title="topbar.langTitle" aria-label="Switch language (EN / සිංහල / தமிழ்)" title="Language: EN / සිංහල / தமிழ்">EN</button>
+    <button id="btn-currency" class="btn btn-currency" data-i18n-aria="topbar.currencyAria" data-i18n-title="topbar.currencyTitle" aria-label="Switch currency between USD and LKR" title="Toggle display currency: US$ (ISO) ⇄ Rs. (LKR)">US$</button>
     <div class="tb-buttons">
-      <button id="btn-share" class="btn" aria-haspopup="dialog" aria-expanded="false" aria-label="Share this view" title="Share: copy a link or download an image"></button>
-      <button id="btn-help" class="btn btn-icon" aria-label="Keyboard and mouse help" title="Help (?)"></button>
-      <button id="btn-pedia" class="btn" aria-label="Open the Almanac" title="What every number means and where it comes from"></button>
+      <button id="btn-share" class="btn" aria-haspopup="dialog" aria-expanded="false" data-i18n-aria="topbar.shareAria" data-i18n-title="topbar.shareTitle" aria-label="Share this view" title="Share: copy a link or download an image"></button>
+      <button id="btn-help" class="btn btn-icon" data-i18n-aria="topbar.helpAria" data-i18n-title="topbar.helpTitle" aria-label="Keyboard and mouse help" title="Help (?)"></button>
+      <button id="btn-pedia" class="btn" data-i18n-aria="topbar.pediaAria" data-i18n-title="topbar.pediaTitle" aria-label="Open the Almanac" title="What every number means and where it comes from"></button>
     </div>
   </header>
 
-  <canvas id="map" role="img" aria-label="Hex map of Sri Lanka"></canvas>
+  <canvas id="map" role="img" data-i18n-aria="map.aria" aria-label="Hex map of Sri Lanka"></canvas>
 
   <div id="tooltip" class="tooltip" hidden></div>
-  <aside id="city-panel" class="panel" hidden role="region" aria-label="Details"></aside>
+  <aside id="city-panel" class="panel" hidden role="region" data-i18n-aria="panel.detailsAria" aria-label="Details"></aside>
 
   <div id="lens-area">
-    <div id="lens-picker" class="panel lens-picker" hidden role="dialog" aria-label="Choose a lens"></div>
-    <div id="legend" class="panel legend" hidden role="group" aria-label="Lens legend"></div>
-    <div id="lens-dock" class="panel lens-dock" role="toolbar" aria-label="Map lenses">
-      <button id="btn-res" class="lens-btn res-toggle" aria-pressed="true" aria-label="Resources on tiles (R)" title="Show or hide resources on tiles (R)" hidden></button>
+    <div id="lens-picker" class="panel lens-picker" hidden role="dialog" data-i18n-aria="lenses.pickerAria" aria-label="Choose a lens"></div>
+    <div id="legend" class="panel legend" hidden role="group" data-i18n-aria="lenses.legendAria" aria-label="Lens legend"></div>
+    <div id="lens-dock" class="panel lens-dock" role="toolbar" data-i18n-aria="lenses.dockAria" aria-label="Map lenses">
+      <button id="btn-res" class="lens-btn res-toggle" aria-pressed="true" data-i18n-aria="lenses.resourcesAria" data-i18n-title="lenses.resourcesTitle" aria-label="Resources on tiles (R)" title="Show or hide resources on tiles (R)" hidden></button>
       <div id="lens-quick" class="lens-quick"></div>
       <button id="btn-lenses" class="lens-btn lens-more" aria-haspopup="dialog" aria-expanded="false" aria-controls="lens-picker"></button>
     </div>
   </div>
 
   <div id="minimap-wrap" class="panel">
-    <canvas id="minimap" aria-label="Minimap: click to jump" role="img"></canvas>
-    <button id="btn-reset-view" class="minimap-reset" title="Fit Sri Lanka (0 / Home)" aria-label="Reset map view to fit Sri Lanka">⌖ Fit Sri Lanka</button>
+    <canvas id="minimap" data-i18n-aria="minimap.aria" aria-label="Minimap: click to jump" role="img"></canvas>
+    <button id="btn-reset-view" class="minimap-reset" data-i18n-title="topbar.resetTitle" data-i18n-aria="topbar.resetAria" data-i18n="topbar.resetBtn" title="Fit Sri Lanka (0 / Home)" aria-label="Reset map view to fit Sri Lanka">⌖ Fit Sri Lanka</button>
   </div>
-  <button id="btn-minimap" class="panel minimap-toggle" aria-pressed="false" aria-controls="minimap-wrap" aria-label="Show the minimap"></button>
-  <button id="btn-reset-fab" class="panel reset-fab" title="Fit Sri Lanka" aria-label="Reset map view to fit Sri Lanka">⌖</button>
+  <button id="btn-minimap" class="panel minimap-toggle" aria-pressed="false" aria-controls="minimap-wrap" data-i18n-aria="minimap.toggleAria" aria-label="Show the minimap"></button>
+  <button id="btn-reset-fab" class="panel reset-fab" data-i18n-title="topbar.resetShortTitle" data-i18n-aria="topbar.resetAria" title="Fit Sri Lanka" aria-label="Reset map view to fit Sri Lanka">⌖</button>
 
-  <div id="search-results" class="panel search-results" role="listbox" aria-label="Search results" hidden></div>
-  <div id="share-pop" class="panel share-pop" role="dialog" aria-label="Share" hidden></div>
-  <div id="yield-report" class="panel yield-report" role="dialog" aria-label="National report" tabindex="-1" hidden></div>
+  <div id="search-results" class="panel search-results" role="listbox" data-i18n-aria="search.resultsAria" aria-label="Search results" hidden></div>
+  <div id="share-pop" class="panel share-pop" role="dialog" data-i18n-aria="share.aria" aria-label="Share" hidden></div>
+  <div id="yield-report" class="panel yield-report" role="dialog" data-i18n-aria="yieldReport.aria" aria-label="National report" tabindex="-1" hidden></div>
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
   <div id="announce" class="sr-only" aria-live="polite" aria-atomic="true"></div>
 
   <div id="pedia" class="modal" hidden>
-    <div class="modal-card panel" role="dialog" aria-modal="true" aria-label="Almanac">
-      <button class="close icon-btn" data-close aria-label="Close the Almanac">✕</button>
-      <nav id="pedia-nav" aria-label="Almanac pages"></nav>
+    <div class="modal-card panel" role="dialog" aria-modal="true" data-i18n-aria="pedia.aria" aria-label="Almanac">
+      <button class="close icon-btn" data-close data-i18n-aria="pedia.closeAria" aria-label="Close the Almanac">✕</button>
+      <nav id="pedia-nav" data-i18n-aria="pedia.navAria" aria-label="Almanac pages"></nav>
       <article id="pedia-body"></article>
     </div>
   </div>
@@ -82,7 +86,7 @@
     <div class="help-card panel" role="dialog" aria-modal="true" aria-labelledby="help-title"></div>
   </div>
 
-  <div id="loading"><img class="loading-crest" src="assets/brand/lankaciv-crest.svg" alt="" width="48" height="48"><span>Surveying Sri Lanka…</span></div>
+  <div id="loading"><img class="loading-crest" src="assets/brand/lankaciv-crest.svg" alt="" width="48" height="48"><span data-i18n="loading.surveying">Surveying Sri Lanka…</span></div>
   <script type="module" src="js/main.js"></script>
 </body>
 </html>

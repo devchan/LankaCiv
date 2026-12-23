@@ -13,7 +13,9 @@ import { initYieldReports } from "./ui/yieldReport.js";
 import { Minimap } from "./ui/minimap.js";
 import { icon } from "./ui/icon.js";
 import { getCurrency, setCurrency, onCurrencyChange, LKR_PER_USD } from "./format.js";
+import { initI18n, getLocale, setLocale, nextLocale, getLocaleInfo, onLocaleChange, t, tEntity, tEntityField, tMeta, tPhrase } from "./i18n.js";
 import { initSearch } from "./app/search.js";
+import { parseHash } from "./app/urlstate.js";
 import { createEmitter, createHashState, createModes, createUi, createMapToggles } from "./app/api.js";
 import { drawHighlight, drawOverlays, invalidateHighlight, highlightBounds } from "./render/overlays.js";
 import { resourceFilterSig, layerActive, layerError, Z as LAYER_Z } from "./render/map.js";
@@ -51,6 +53,7 @@ const SELECT_ANIM_MS = 33; // ~30 fps while a state's border highlight animates
 const isMobile = () => matchMedia("(max-width: 700px)").matches;
 
 async function main() {
+  await initI18n(parseHash(location.hash).lang);
   const [world, cities, nation, lenses, sources, resources, statesData] = await Promise.all([
     loadJSON("world"), loadJSON("cities"), loadJSON("nation"),
     loadJSON("lenses", true), loadJSON("sources", true), loadJSON("resources", true), loadJSON("states", true),
@@ -119,7 +122,7 @@ async function main() {
     return `${l.id}:${vis}:${sig}`;
   }).join(";");
   const cacheKey = () =>
-    `${state.lens?.id ?? "terrain"}|${state.band ? state.band.join(",") : ""}|${state.showResources ? 1 : 0}|${dpr}|${cam.w}x${cam.h}` +
+    `${getLocale()}|${state.lens?.id ?? "terrain"}|${state.band ? state.band.join(",") : ""}|${state.showResources ? 1 : 0}|${dpr}|${cam.w}x${cam.h}` +
     `|${state.selectedCity?.id ?? ""}|${resourceFilterSig(state.resourceFilter)}|${layersSig()}`;
 
   // lead: [-1|0|1, -1|0|1], the direction a pan ran off the cache; the new cache reaches further that way (and less
@@ -533,12 +536,16 @@ async function main() {
     announceEl.textContent = "";
     setTimeout(() => (announceEl.textContent = text), 30);
   };
-  const stateName = (idx) => states?.[idx]?.name || w.raw.states[idx]?.name || "State";
+  const stateName = (idx) => {
+    const raw = states?.[idx] || w.raw.states[idx];
+    return raw ? tEntity("state", raw.fips || raw.abbr, raw.name || "State") : t("panel.province");
+  };
 
   function describeCanvas() {
-    const parts = ["Hex map of Sri Lanka", state.lens ? `coloured by the ${state.lens.name} lens` : "showing terrain"];
-    if (state.selectedCity) parts.push(`${state.selectedCity.name} selected`);
-    else if (state.selectedState != null) parts.push(`${stateName(state.selectedState)} selected`);
+    const lName = state.lens ? tEntityField("lens", state.lens.id, "name", state.lens.name) : "";
+    const parts = [t("map.aria"), state.lens ? t("lenses.lensSuffix", { name: lName }) : t("lenses.terrain")];
+    if (state.selectedCity) parts.push(tEntity("city", state.selectedCity.id, state.selectedCity.name));
+    else if (state.selectedState != null) parts.push(stateName(state.selectedState));
     canvas.setAttribute("aria-label", parts.join(", "));
   }
 
@@ -556,7 +563,7 @@ async function main() {
     state.selectedState = null;
     app.panels.city(city, panelCtx());
     if (fly && city.cell != null) focusCity(city);
-    announce(`${city.name} selected. ${city.full || ""}`);
+    announce(t("map.selected", { name: tEntity("city", city.id, city.name), full: tPhrase(city.full || "") }));
     afterSelect();
   }
 
@@ -566,7 +573,7 @@ async function main() {
     state.selectedState = idx;
     app.panels.state(idx, panelCtx());
     if (fly) focusState(idx);
-    announce(`${stateName(idx)} selected.`);
+    announce(t("map.selected", { name: stateName(idx), full: "" }).trim());
     afterSelect();
   }
 
@@ -575,7 +582,7 @@ async function main() {
     state.selectedCity = null;
     state.selectedState = null;
     app.panels.close();
-    if (had) announce("Selection closed.");
+    if (had) announce(t("map.selectionClosed"));
     afterSelect();
   }
 
@@ -619,6 +626,7 @@ async function main() {
         } : {};
       return {
         lens: state.lens?.id || null,
+        lang: getLocale(),
         ...sel,
         // at = [x km, y km, log2(scale / home-fit scale)]; during a flight, where it will land.
         at: userMoved ? (cam.flight ? [cam.flight.x1, cam.flight.y1, Math.log2(cam.flight.s1 / fitScale())]
@@ -626,6 +634,7 @@ async function main() {
       };
     },
     apply(p, { initial }) {
+      if (p.lang && p.lang !== getLocale()) setLocale(p.lang, { persist: true });
       const lens = p.lens ? lensById.get(p.lens) || null : null;
       if (lens !== state.lens || state.band) setLens(lens);
       if (lens) dock.remember(lens.id);
@@ -663,14 +672,34 @@ async function main() {
     if (b) b.innerHTML = html;
     return b;
   };
-  setBtn("btn-share", `${icon("share", "🔗", { size: 15 })}<span class="lbl">Share</span>`);
-  setBtn("btn-help", icon("help", "?", { size: 15 }));
-  setBtn("btn-pedia", `${icon("pedia", "📖", { size: 16 })}<span class="lbl">Almanac</span>`);
+  const syncTopButtons = () => {
+    setBtn("btn-share", `${icon("share", "🔗", { size: 15 })}<span class="lbl">${t("topbar.share")}</span>`);
+    setBtn("btn-help", icon("help", "?", { size: 15 }));
+    setBtn("btn-pedia", `${icon("pedia", "📖", { size: 16 })}<span class="lbl">${t("topbar.pedia")}</span>`);
+    document.querySelector(".search-kbd")?.setAttribute("title", t("topbar.searchKbdTitle"));
+  };
+  syncTopButtons();
+  const langBtn = document.getElementById("btn-lang");
+  const syncLangBtn = () => {
+    if (!langBtn) return;
+    const info = getLocaleInfo();
+    langBtn.textContent = info.label;
+    langBtn.classList.toggle("is-indic", info.code !== "en");
+  };
+  syncLangBtn();
+  if (langBtn) {
+    langBtn.onclick = async () => {
+      const next = nextLocale();
+      await setLocale(next);
+      toast(t("topbar.langToast", { nativeName: getLocaleInfo(next).native }));
+      url.schedule();
+    };
+  }
   const currBtn = document.getElementById("btn-currency");
   const syncCurrBtn = () => {
     if (!currBtn) return;
     const isLkr = getCurrency() === "LKR";
-    currBtn.textContent = isLkr ? "LKR" : "US$";
+    currBtn.textContent = isLkr ? tMeta("currencyLkr", "LKR") : tMeta("currencyUsd", "US$");
     currBtn.classList.toggle("is-lkr", isLkr);
     currBtn.setAttribute("aria-pressed", String(isLkr));
   };
@@ -679,7 +708,7 @@ async function main() {
     currBtn.onclick = () => {
       const next = getCurrency() === "LKR" ? "USD" : "LKR";
       setCurrency(next);
-      toast(next === "LKR" ? `Currency: Sri Lankan Rupees (Rs., ~${LKR_PER_USD}/USD)` : "Currency: US Dollars (US$ · ISO 4217)");
+      toast(next === "LKR" ? t("topbar.currencyToastLkr", { rate: LKR_PER_USD }) : t("topbar.currencyToastUsd"));
     };
   }
   onCurrencyChange(() => {
@@ -701,7 +730,6 @@ async function main() {
   }
   const searchIc = document.querySelector(".search-ic");
   if (searchIc) searchIc.innerHTML = icon("search", "🔍", { size: 14 });
-  document.querySelector(".search-kbd")?.setAttribute("title", "Press / or Ctrl K to search");
 
   const dsDivisions = (() => {
     if (!Array.isArray(w.raw.ds_divisions) || !Array.isArray(w.raw.ds_div)) return [];
@@ -720,7 +748,7 @@ async function main() {
 
   const search = initSearch({
     cities,
-    states: w.raw.states.map((s, i) => ({ name: states?.[i]?.name || s.name, abbr: s.abbr, population: states?.[i]?.population })),
+    states: w.raw.states.map((s, i) => ({ fips: s.fips, name: states?.[i]?.name || s.name, abbr: s.abbr, population: states?.[i]?.population })),
     dsDivisions,
     onPick(r) {
       if (r.kind === "city") selectCity(r.city, { fly: true });
@@ -830,8 +858,8 @@ async function main() {
   const shareInfo = () => ({
     renderMap: renderShareMap,
     lens: state.lens,
-    formatValue: (lens, t) => formatLensValue(lens, lensValueAt(lens, t)),
-    selection: state.selectedCity ? { kind: "city", name: state.selectedCity.name }
+    formatValue: (lens, tPos) => formatLensValue(lens, lensValueAt(lens, tPos)),
+    selection: state.selectedCity ? { kind: "city", name: tEntity("city", state.selectedCity.id, state.selectedCity.name) }
       : state.selectedState != null ? { kind: "state", name: stateName(state.selectedState) } : null,
   });
   const slug = (s) => String(s).toLowerCase().normalize("NFD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
@@ -874,7 +902,9 @@ async function main() {
   const resBtn = document.getElementById("btn-res");
   if (resBtn) {
     resBtn.hidden = !w.resources;
-    resBtn.innerHTML = `${icon("resources", "⛏️", { size: 15 })}<span>Resources</span>`;
+    const renderResBtn = () => { resBtn.innerHTML = `${icon("resources", "⛏️", { size: 15 })}<span>${t("lenses.resources")}</span>`; };
+    renderResBtn();
+    onLocaleChange(renderResBtn);
     const sync = () => {
       resBtn.classList.toggle("active", state.showResources);
       resBtn.setAttribute("aria-pressed", String(state.showResources));
@@ -1297,6 +1327,7 @@ async function main() {
     panels: { city: openCityPanel, state: openStatePanel, close: closeCityPanel, element: panelEl },
     // the built-in modules, for poking at things from the console
     search, share, help, lensDock: dock, reports, pedia, minimap, shareInfo, url, perf,
+    i18n: { getLocale, setLocale, onLocaleChange, t, tEntity, tEntityField },
     stats() {
       const avg = (a) => (a.length ? a.reduce((p, q) => p + q, 0) / a.length : 0);
       return { staticAvg: avg(perf.static), staticLast: perf.static.at(-1), frameAvg: avg(perf.frame), frameLast: perf.frame.at(-1) };
@@ -1307,6 +1338,25 @@ async function main() {
     modeParams: { get: () => modes.modeParams, enumerable: true },
   });
   window.__app = app;
+
+  onLocaleChange(() => {
+    syncLangBtn();
+    syncCurrBtn();
+    syncTopButtons();
+    renderTopbar(nation);
+    if (state.selectedCity) selectCity(state.selectedCity, { fly: false });
+    else if (state.selectedState != null) selectState(state.selectedState, { fly: false });
+    describeCanvas();
+    cache.key = null;
+    requestDraw();
+    url.schedule();
+  });
+  if (document.fonts?.ready) {
+    document.fonts.ready.then(() => {
+      cache.key = null;
+      requestDraw();
+    });
+  }
 
   // --- go --------------------------------------------------------------------------------------------------------
   renderTopbar(nation);
@@ -1322,7 +1372,7 @@ async function main() {
   requestAnimationFrame(() => setTimeout(kickEager, 0));
   setTimeout(kickEager, 400);
   // Extensions load after the first frame is on its way; a missing extension folder is fine.
-  installExtensions(app);
+  installExtensions(app).finally(() => url.settle());
 }
 
 main().catch((err) => {

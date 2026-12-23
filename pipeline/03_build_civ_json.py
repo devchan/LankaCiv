@@ -18,6 +18,7 @@ from __future__ import annotations
 import heapq
 import json
 import math
+import re
 from collections import Counter, defaultdict
 from pathlib import Path
 
@@ -291,6 +292,17 @@ def shortest_hex_path(grid: HexGrid, owner: list[int], road_map: dict[tuple[int,
     return path
 
 
+PLANT_GENERIC_WORDS = {
+    "power", "station", "plant", "plants", "hydro", "hydroelectric", "hydroelectrical", "hydropower",
+    "dam", "complex", "coal", "wind", "farm", "solar", "park", "multipurpose", "cluster",
+}
+
+
+def plant_key(name: str) -> str:
+    """The place part of a power station's name: 'Kotmale Power Station' and 'Kotmale Hydroelectric Station' match."""
+    return " ".join(w for w in re.findall(r"[a-z]+", name.lower()) if w not in PLANT_GENERIC_WORDS)
+
+
 def write_json(name: str, obj: object) -> None:
     path = WEB_DATA / name
     text = json.dumps(obj, separators=(",", ":"), ensure_ascii=False)
@@ -470,7 +482,9 @@ def main() -> None:
             "cbsa": dist_to_city.get(geoid),
         })
 
-    # Add real OSM power plants not already covered in same cell
+    # Add real OSM power plants that the curated list does not already hold: not in the same cell, and not the same
+    # station mapped a few km away under a similar name (Kotmale, Upper Kotmale, Kukule Ganga).
+    curated_plants = {plant_key(p[1]) for p in CURATED_POWER_PLANTS}
     used_pwr_cells = {it["cell"] for it in res_items if it["type"] in ("hydro", "coal_plant", "gas_plant", "wind", "solar")}
     for pp in enr["power_plants"]:
         if pp["cell"] in used_pwr_cells or owner[pp["cell"]] < 0:
@@ -478,6 +492,10 @@ def main() -> None:
         if not pp["mw"] or pp["mw"] < 15:
             continue
         src = pp["source"]
+        # 02_enrich_data names an unnamed object "<Source> Station". In OSM these are single generating units of a
+        # station that is mapped (or curated) separately, so counting them would double its capacity or hide it.
+        if pp["name"] == f"{src.title()} Station" or plant_key(pp["name"]) in curated_plants:
+            continue
         rtype = "hydro" if "hydro" in src else "wind" if "wind" in src else "solar" if "solar" in src else "coal_plant" if "coal" in src else "gas_plant"
         c_idx = county[pp["cell"]]
         geoid = counties_meta[c_idx]["geoid"] if c_idx >= 0 else None
@@ -1278,13 +1296,16 @@ def main() -> None:
         s_water = max(0.0, round(1.0 - s_truck - s_rail, 3))
         routes_out.append({
             "a": za, "b": zb, "rank": rk, "value_musd": val_m,
-            "tons_k": round(val_m * 0.48, 1), "tmiles_m": round(val_m * dist_km * 0.002, 1),
+            "tons_k": round(val_m * 0.48, 1), "tmiles_m": round(val_m * 0.48 * dist_km / 1000, 1),  # tons_k × km → million ton-km
             "modes": {"truck": s_truck, "rail": s_rail, "water": s_water, "air": 0.0, "multiple": 0.0, "pipeline": 0.0, "other": 0.0},
             "top_mode": top_m, "top_commodity": comm, "dist_km": dist_km, "path": path,
         })
         zone_partners[za].append([zb, val_m, top_m])
         zone_partners[zb].append([za, val_m, top_m])
 
+    # Each zone's foreign trade is the national total split by its share of inter-provincial freight, so zones add up.
+    national_musd = {"domestic": 36500.0, "import": 18841.4, "export": 12772.0}  # trade: CBSL merchandise totals, 2024
+    freight_all = sum(p[1] for ps in zone_partners.values() for p in ps)
     zones_out = []
     for z in zone_ids:
         c = city_by_id[zone_anchor_city[z]]
@@ -1297,12 +1318,12 @@ def main() -> None:
             "counties": sum(1 for cm in counties_meta if cm["province"] == z),
             "anchor": {"cell": c["cell"], "x": c["x"], "y": c["y"], "city": c["id"]},
             "partners": sorted(zone_partners[z], key=lambda p: p[1], reverse=True)[:5],
-            "totals_musd": {"within": round(tot_out * 0.65, 1), "other_zones": tot_out, "import": round(tot_out * 0.35, 1), "export": round(tot_out * 0.28, 1)},
+            "totals_musd": {"within": round(tot_out * 0.65, 1), "other_zones": tot_out, **{k: round(national_musd[k] * tot_out / freight_all, 1) for k in ("import", "export")}},
         })
 
     trade_json = {
         "version": 1, "vintage": "Sri Lanka Inter-Provincial Corridor Model (2024)", "year": 2024,
-        "sources": ["osm_pbf", "worldbank_lka"],
+        "sources": ["osm_pbf", "worldbank_lka", "dcs_est"],
         "rule": "Top 10 inter-provincial economic & freight corridors routed along real OpenStreetMap expressways, A-grade highways & Sri Lanka Railways.",
         "path_note": "Paths follow real OSM road/rail hex links; corridor dollar values are gravity estimates calibrated to CBSL Provincial GDP.",
         "units": {"value_musd": "million USD (est.)", "tons_k": "thousand metric tons (est.)", "tmiles_m": "million ton-km"},
@@ -1323,7 +1344,7 @@ def main() -> None:
             "highland_tea": "Highland Tea & Tourism Flows",
             "coastal_freight": "Eastern & Southern Coastal Shipping",
         },
-        "national_musd": {"domestic": 36500.0, "import": 16800.0, "export": 11900.0},
+        "national_musd": national_musd,
         "zones": zones_out,
         "routes": routes_out,
     }

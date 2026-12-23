@@ -1,6 +1,7 @@
 // Lens dock: a quick row (Terrain + the 3 most recent lenses), a grouped lens picker, and a rich legend with a
 // histogram of hex values whose ramp can be hovered or dragged to highlight a band of values on the map.
 import { compact, esc, money, onCurrencyChange } from "../format.js";
+import { t, tEntity, tEntityField, onLocaleChange, tPhrase } from "../i18n.js";
 import { lensScale } from "../world.js";
 import { rampColor, parseHex } from "../color.js";
 import { icon, glyph } from "./icon.js";
@@ -12,32 +13,42 @@ export { glyph };
 const intish = (v) =>
   Number.isInteger(v) || Math.abs(v) >= 10 ? compact(v) : Math.abs(v) < 1 ? String(+v.toPrecision(1)) : v.toFixed(1);
 
+const lensName = (l) => (l?.id ? tEntityField("lens", l.id, "name", l.name) : t("lenses.terrain"));
+const lensDesc = (l) => (l?.id ? tEntityField("lens", l.id, "description", l.description || "") : "");
+const lensUnit = (l) => (l?.id ? tEntityField("lens", l.id, "unit", l.unit || "") : "");
+const catName = (c) => tEntityField("lensCategory", c.id, "name", c.name);
+const catDesc = (c) => tEntityField("lensCategory", c.id, "description", c.description || c.name);
+
 export function formatLensValue(lens, v) {
-  if (v == null || !Number.isFinite(v)) return "no data";
+  if (v == null || !Number.isFinite(v)) return t("lenses.noData");
+  const u = lensUnit(lens);
   switch (lens.format) {
-    case "category": return lens.categories?.[Math.round(v)]?.name ?? "no data";
+    case "category": {
+      const cat = lens.categories?.[Math.round(v)];
+      return cat ? catName(cat) : t("lenses.noData");
+    }
     case "usd": return money(v);
     case "pct": return (v * 100).toFixed(v < 0.1 ? 1 : 0) + "%";
-    case "int": return intish(v) + (lens.unit?.startsWith("people") ? " /km²" : lens.unit ? " " + lens.unit : "");
-    case "minutes": return v.toFixed(0) + " min";
-    case "years": return v.toFixed(1) + " yrs";
-    case "float": return (v < 10 ? v.toFixed(1) : compact(v)) + (lens.unit ? " " + lens.unit : "");
+    case "int": return intish(v) + (lens.unit?.startsWith("people") ? " " + t("lenses.perKm2") : u ? " " + u : "");
+    case "minutes": return v.toFixed(0) + " " + t("lenses.minUnit");
+    case "years": return v.toFixed(1) + " " + t("lenses.yrsUnit");
+    case "float": return (v < 10 ? v.toFixed(1) : compact(v)) + (u ? " " + u : "");
   }
   if (lens.unit?.includes("$") || lens.unit?.includes("USD")) return money(v);
-  return (v < 10 ? v.toFixed(1) : compact(v)) + (lens.unit?.startsWith("people") ? " /km²" : "");
+  return (v < 10 ? v.toFixed(1) : compact(v)) + (lens.unit?.startsWith("people") ? " " + t("lenses.perKm2") : "");
 }
 
 // A legend tick: the number alone (a long unit such as "adherents per 100 residents" is printed once on the legend's
 // unit line instead, so five ticks never overprint), "0" rather than "≤ 0.0" when the scale starts at zero, and
 // ≤ / ≥ on the ends because the ramp clamps values beyond its domain.
-export function formatLensTick(lens, t, k = -1) {
-  const raw = lensValueAt(lens, t);
+export function formatLensTick(lens, tPos, k = -1) {
+  const raw = lensValueAt(lens, tPos);
   const v = lens.format === "int" && Number.isFinite(raw) ? Math.round(raw) : raw; // a count never reads "4.5"
   const short = (lens.format === "int" || lens.format === "float") && lens.unit && lens.unit.length > 4
     && !(lens.format === "int" && lens.unit.startsWith("people")) ? { ...lens, unit: null } : lens;
   let s = formatLensValue(short, v);
   const zero = Number.isFinite(v) && Math.abs(v) < 1e-9;
-  if (zero) s = s.replace(/^((?:US\$|Rs\.|\$)?)0\.0+(?!\d)/, (_, d) => d + "0");
+  if (zero) s = s.replace(/^((?:US\$|Rs\.|රු\.|ரூ\.|\$)?)0\.0+(?!\d)/, (_, d) => d + "0");
   if (k === 0 && !zero) s = "≤ " + s;
   else if (k === 4) s = "≥ " + s;
   return s;
@@ -95,40 +106,50 @@ export function initLensDock(opts) {
     ? l.ramp.map((c, k, a) => `${esc(c)} ${(k / a.length) * 100}% ${((k + 1) / a.length) * 100}%`).join(",")
     : l.ramp.map(esc).join(","));
   const isActive = (l) => (l.id ?? null) === (active?.id ?? null);
-  const SHORT_QUICK = {
-    income: "GDP", bachelors: "Higher Ed", disasters: "Hazards", faith: "Worship",
-    faith_tradition: "Faith", tourism: "Tourism", transport: "Transport",
-    elevation: "Elevation", broadband: "Internet", amenities: "Wellbeing", power_grid: "Power",
+  const quickName = (l) => {
+    if (!l.id) return t("lenses.terrain");
+    const qk = `lenses.quick.${l.id}`;
+    const qv = t(qk);
+    return qv !== qk ? qv : lensName(l);
   };
-  const quickName = (l) => SHORT_QUICK[l.id] || l.name;
-  const quickBtn = (l) =>
-    `<button class="lens-btn ${isActive(l) ? "active" : ""}" data-id="${esc(l.id ?? "")}" aria-pressed="${isActive(l)}"
-      title="${esc(l.name)}${l.id ? " lens" : " (no lens)"}">${glyph(l, 15)}<span>${esc(quickName(l))}</span></button>`;
+  const quickBtn = (l) => {
+    const nm = lensName(l);
+    return `<button class="lens-btn ${isActive(l) ? "active" : ""}" data-id="${esc(l.id ?? "")}" aria-pressed="${isActive(l)}"
+      title="${esc(l.id ? t("lenses.lensSuffix", { name: nm }) : t("lenses.noLens", { name: nm }))}">${glyph(l, 15)}<span>${esc(quickName(l))}</span></button>`;
+  };
 
   function renderQuick() {
     const row = [TERRAIN, ...recent.map((id) => byId.get(id)).filter(Boolean)];
     quick.innerHTML = row.map(quickBtn).join("");
     const inRow = !active || recent.includes(active.id);
     moreBtn.classList.toggle("active", !inRow);
-    moreBtn.innerHTML = `${icon("layers", "▤", { size: 15 })}<span>${inRow ? "Lenses" : esc(active.name)}</span><span class="caret" aria-hidden="true">▾</span>`;
-    moreBtn.title = "All lenses (L cycles)";
+    moreBtn.innerHTML = `${icon("layers", "▤", { size: 15 })}<span>${inRow ? esc(t("lenses.more")) : esc(lensName(active))}</span><span class="caret" aria-hidden="true">▾</span>`;
+    moreBtn.title = t("lenses.moreTitle");
     moreBtn.hidden = !lenses.length;
   }
 
   function renderPicker() {
     const groups = [...(lensFile?.groups || [])];
     const known = new Set(groups.map((g) => g.id));
-    if (lenses.some((l) => !known.has(l.group))) groups.push({ id: "__other", name: "Other" });
-    const tile = (l) => `<button class="lp-tile ${isActive(l) ? "active" : ""}" data-id="${esc(l.id ?? "")}" aria-pressed="${isActive(l)}"
-        title="${esc(l.description || l.name)}">
-        <span class="lp-ic">${glyph(l, 20)}</span><span class="lp-nm">${esc(l.name)}</span>
+    if (lenses.some((l) => !known.has(l.group))) groups.push({ id: "__other", name: t("lenses.otherGroup") });
+    const tile = (l) => {
+      const nm = lensName(l);
+      const desc = lensDesc(l) || nm;
+      return `<button class="lp-tile ${isActive(l) ? "active" : ""}" data-id="${esc(l.id ?? "")}" aria-pressed="${isActive(l)}"
+        title="${esc(desc)}">
+        <span class="lp-ic">${glyph(l, 20)}</span><span class="lp-nm">${esc(nm)}</span>
         ${l.ramp ? `<i class="lp-ramp" style="background:linear-gradient(90deg, ${rampStops(l)})"></i>` : `<i class="lp-ramp terrain"></i>`}
       </button>`;
-    const sec = (g, items) => !items.length ? "" : `<section class="lp-group"><h4>${icon(g.icon || `g-${g.id}`, "", { size: 14 })}${esc(g.name)}</h4>
+    };
+    const sec = (g, items) => {
+      if (!items.length) return "";
+      const gName = g.id === "base" ? t("lenses.baseMap") : g.id === "__other" ? t("lenses.otherGroup") : tEntity("lensGroup", g.id, g.name);
+      return `<section class="lp-group"><h4>${icon(g.icon || `g-${g.id}`, "", { size: 14 })}${esc(gName)}</h4>
         <div class="lp-tiles">${items.map(tile).join("")}</div></section>`;
-    picker.innerHTML = `<div class="lp-head"><span>Choose a lens</span><button class="icon-btn lp-close" aria-label="Close lens picker">${icon("close", "✕", { size: 12 })}</button></div>
+    };
+    picker.innerHTML = `<div class="lp-head"><span>${esc(t("lenses.chooseTitle"))}</span><button class="icon-btn lp-close" aria-label="${esc(t("lenses.closePickerAria"))}">${icon("close", "✕", { size: 12 })}</button></div>
       <div class="lp-body">
-      ${sec({ id: "base", name: "Base map", icon: "terrain" }, [TERRAIN])}
+      ${sec({ id: "base", name: t("lenses.baseMap"), icon: "terrain" }, [TERRAIN])}
       ${groups.map((g) => sec(g, lenses.filter((l) => (g.id === "__other" ? !known.has(l.group) : l.group === g.id)))).join("")}
       </div>`;
   }
@@ -207,7 +228,8 @@ export function initLensDock(opts) {
 
   function sourceLine(lens) {
     const src = sources.find((s) => s.id === lens.source);
-    const name = src ? src.publisher && src.title.length > 44 ? src.publisher : src.title : lens.source;
+    const title = src ? tEntityField("source", src.id, "title", src.title) : lens.source;
+    const name = src ? (src.publisher && title.length > 44 ? src.publisher : title) : lens.source;
     const vintage = src?.vintage || lensFile?.vintage || "";
     return [name, vintage].filter(Boolean).map(esc).join(" · ");
   }
@@ -236,22 +258,23 @@ export function initLensDock(opts) {
     histCache.set(key, counts);
     return counts;
   };
-  const noteHtml = (l) => (l.note ? `<div class="lg-note">${esc(l.note)}</div>` : "");
+  const noteHtml = (l) => (l.note ? `<div class="lg-note">${esc(tPhrase(l.note))}</div>` : "");
 
   function renderCategoricalLegend(l) {
     const counts = catCounts(l);
+    const nm = lensName(l);
     const sw = l.categories.map((c, k) => `<button type="button" class="lg-cat" data-k="${k}" aria-pressed="false"
-        title="${esc(c.description || c.name)} (${counts[k]} hexes)"><i style="background:${esc(c.color || l.ramp[k] || "#888")}"></i><span>${esc(c.name)}</span></button>`).join("");
+        title="${esc(catDesc(c))} (${esc(t("lenses.hexes", { count: counts[k] }))})"><i style="background:${esc(c.color || l.ramp[k] || "#888")}"></i><span>${esc(catName(c))}</span></button>`).join("");
     legend.hidden = false;
     legend.innerHTML = `
-      <div class="lg-head"><span class="lg-ic">${glyph(l, 18)}</span><span class="title">${esc(l.name)}</span>
-        <button class="icon-btn lg-more" aria-expanded="${legendExpanded}" aria-label="Show the full legend" title="Details">${legendExpanded ? "−" : "+"}</button>
-        <button class="icon-btn lg-close" aria-label="Turn the lens off (back to terrain)" title="Back to terrain">${icon("close", "✕", { size: 11 })}</button></div>
-      <div class="desc">${esc(l.description || l.unit || "")}</div>
+      <div class="lg-head"><span class="lg-ic">${glyph(l, 18)}</span><span class="title">${esc(nm)}</span>
+        <button class="icon-btn lg-more" aria-expanded="${legendExpanded}" aria-label="${esc(t("lenses.detailsAria"))}" title="${esc(t("lenses.detailsTitle"))}">${legendExpanded ? "−" : "+"}</button>
+        <button class="icon-btn lg-close" aria-label="${esc(t("lenses.closeLegendAria"))}" title="${esc(t("lenses.closeLegendTitle"))}">${icon("close", "✕", { size: 11 })}</button></div>
+      <div class="desc">${esc(lensDesc(l) || lensUnit(l) || "")}</div>
       ${noteHtml(l)}
-      <div class="lg-cats" role="group" aria-label="${esc(l.name)} categories: click one to show only it">${sw}</div>
+      <div class="lg-cats" role="group" aria-label="${esc(nm)}">${sw}</div>
       <div class="lg-meta"><span class="src">${sourceLine(l)}</span></div>
-      <div class="lg-hint" aria-live="polite">Click a category to show only it</div>`;
+      <div class="lg-hint" aria-live="polite">${esc(t("lenses.bandHint"))}</div>`;
     legend.querySelector(".lg-close").onclick = () => opts.onPick(null);
     legend.classList.toggle("expanded", legendExpanded);
     legend.querySelector(".lg-more").onclick = () => {
@@ -278,7 +301,7 @@ export function initLensDock(opts) {
     });
     legend.querySelector(".lg-cats")?.classList.toggle("filtered", !!band);
     if (hint) {
-      hint.textContent = picked >= 0 ? `Showing only ${l.categories[picked].name}` : "Click a category to show only it";
+      hint.textContent = picked >= 0 ? catName(l.categories[picked]) : t("lenses.bandHint");
       hint.classList.toggle("on", picked >= 0);
     }
   }
@@ -292,27 +315,29 @@ export function initLensDock(opts) {
     }
     const l = active;
     if (isCategorical(l)) return renderCategoricalLegend(l);
+    const nm = lensName(l);
+    const unit = lensUnit(l);
     const ticks = [0, 0.25, 0.5, 0.75, 1]
-      .map((t, k) => `<span style="left:${t * 100}%;transform:translateX(-${t * 100}%)">${esc(formatLensTick(l, t, k))}</span>`)
+      .map((tPos, k) => `<span style="left:${tPos * 100}%;transform:translateX(-${tPos * 100}%)">${esc(formatLensTick(l, tPos, k))}</span>`)
       .join("");
-    const hib = l.higher_is === "good" ? `<span class="hib good">▲ Higher is better</span>`
-      : l.higher_is === "bad" ? `<span class="hib bad">▲ Higher is worse</span>` : "";
+    const hib = l.higher_is === "good" ? `<span class="hib good">▲ ${esc(t("lenses.higherGood"))}</span>`
+      : l.higher_is === "bad" ? `<span class="hib bad">▲ ${esc(t("lenses.higherBad"))}</span>` : "";
     legend.hidden = false;
     legend.innerHTML = `
-      <div class="lg-head"><span class="lg-ic">${glyph(l, 18)}</span><span class="title">${esc(l.name)}</span>
-        <button class="icon-btn lg-more" aria-expanded="${legendExpanded}" aria-label="Show the full legend" title="Details">${legendExpanded ? "−" : "+"}</button>
-        <button class="icon-btn lg-close" aria-label="Turn the lens off (back to terrain)" title="Back to terrain">${icon("close", "✕", { size: 11 })}</button></div>
-      <div class="desc">${esc(l.description || l.unit || "")}</div>
+      <div class="lg-head"><span class="lg-ic">${glyph(l, 18)}</span><span class="title">${esc(nm)}</span>
+        <button class="icon-btn lg-more" aria-expanded="${legendExpanded}" aria-label="${esc(t("lenses.detailsAria"))}" title="${esc(t("lenses.detailsTitle"))}">${legendExpanded ? "−" : "+"}</button>
+        <button class="icon-btn lg-close" aria-label="${esc(t("lenses.closeLegendAria"))}" title="${esc(t("lenses.closeLegendTitle"))}">${icon("close", "✕", { size: 11 })}</button></div>
+      <div class="desc">${esc(lensDesc(l) || unit || "")}</div>
       ${noteHtml(l)}
-      <div class="lg-scale" role="slider" tabindex="0" aria-label="Highlight a range of ${esc(l.name)} values. Hover or drag; arrow keys move the highlight, Escape clears it."
+      <div class="lg-scale" role="slider" tabindex="0" aria-label="${esc(nm)}"
         aria-valuemin="0" aria-valuemax="100" aria-valuenow="50">
         <canvas class="lg-hist" aria-hidden="true"></canvas>
         <div class="ramp" style="background:linear-gradient(90deg, ${l.ramp.map(esc).join(",")})"><div class="band-mark" hidden></div></div>
       </div>
       <div class="ticks">${ticks}</div>
-      ${l.unit ? `<div class="lg-unit">${esc(l.unit)}</div>` : ""}
-      <div class="lg-meta">${hib}<span class="src">${l.unit ? esc(l.unit) + " · " : ""}${sourceLine(l)}</span></div>
-      <div class="lg-hint" aria-live="polite">Hover or drag the scale to show only that range</div>`;
+      ${unit ? `<div class="lg-unit">${esc(unit)}</div>` : ""}
+      <div class="lg-meta">${hib}<span class="src">${unit ? esc(unit) + " · " : ""}${sourceLine(l)}</span></div>
+      <div class="lg-hint" aria-live="polite">${esc(t("lenses.bandHint"))}</div>`;
     legend.querySelector(".lg-close").onclick = () => opts.onPick(null);
     legend.classList.toggle("expanded", legendExpanded);
     legend.querySelector(".lg-more").onclick = () => {
@@ -360,7 +385,7 @@ export function initLensDock(opts) {
     if (!mark || !active) return;
     if (!band) {
       mark.hidden = true;
-      hint.textContent = "Hover or drag the scale to show only that range";
+      hint.textContent = t("lenses.bandHint");
       hint.classList.remove("on");
     } else {
       const a = Math.max(0, band[0]), b = Math.min(1, band[1]);
@@ -369,10 +394,10 @@ export function initLensDock(opts) {
       mark.style.width = Math.max(0.5, (b - a) * 100) + "%";
       const lo = band[0] <= 0 ? "≤ " + formatLensValue(active, lensValueAt(active, b)) : null;
       const hi = band[1] >= 1 ? "≥ " + formatLensValue(active, lensValueAt(active, a)) : null;
-      const txt = band[0] <= 0 && band[1] >= 1 ? "all values"
+      const txt = band[0] <= 0 && band[1] >= 1 ? ""
         : lo || hi || `${formatLensValue(active, lensValueAt(active, a))} – ${formatLensValue(active, lensValueAt(active, b))}`;
-      hint.textContent = `Showing only ${txt}`;
-      hint.classList.add("on");
+      hint.textContent = txt || t("lenses.bandHint");
+      hint.classList.toggle("on", !!txt);
       scale.setAttribute("aria-valuenow", String(Math.round(((a + b) / 2) * 100)));
     }
     drawHist();
@@ -449,6 +474,11 @@ export function initLensDock(opts) {
 
   window.addEventListener("resize", () => drawHist());
   onCurrencyChange(() => { if (active) { renderLegend(); showBand(); } });
+  onLocaleChange(() => {
+    renderQuick();
+    if (!picker.hidden) renderPicker();
+    if (active) { renderLegend(); showBand(); }
+  });
 
   return {
     // Called by main whenever the lens changes (band is reset by main at the same time).

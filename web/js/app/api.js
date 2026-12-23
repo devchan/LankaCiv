@@ -12,6 +12,7 @@ import { parseHash, formatHash } from "./urlstate.js";
 import { icon } from "../ui/icon.js";
 import { hasIcon } from "../icons.js";
 import { esc } from "../format.js";
+import { t as tr } from "../i18n.js";
 
 // --- events ------------------------------------------------------------------------------------------------------
 
@@ -51,7 +52,7 @@ export function createEmitter() {
 
 // --- URL hash ----------------------------------------------------------------------------------------------------
 
-const CORE_KEYS = new Set(["lens", "city", "state", "at"]);
+const CORE_KEYS = new Set(["lens", "city", "state", "lang", "at"]);
 const DEBOUNCE_MS = 350;
 
 /**
@@ -59,17 +60,20 @@ const DEBOUNCE_MS = 350;
  * Lens, selection and extension-key changes push a history entry (so Back undoes them); camera moves replace it.
  *
  * opts: {read() → {lens, city, state, at}, apply(core, {initial}), busy() → true while the camera animates}
- * Returns {schedule(), soon(), flush(), applyCurrent(initial), register(key, {get, set}) → unregister, value(key)}.
+ * Returns {schedule(), soon(), flush(), applyCurrent(initial), register(key, {get, set}) → unregister, settle(), value(key)}.
  *   get() → string | null   the key's current value (null = leave it out of the hash)
  *   set(value | null)       apply a value from the URL (on load, Back/Forward, a pasted link); null = absent.
  *   A key registered after the page loaded gets set(value) once, right away (in a microtask), if the current
  *   hash has it.
+ *   settle()                every extension had its chance to register. Until then, keys nobody has claimed yet are kept
+ *                           in the hash, so an early write cannot drop a deep link whose extension is still loading.
  */
 export function createHashState(opts) {
   const extras = new Map(); // key -> {get, set}
   let timer = 0;
   let lastWritten = location.hash;
   let applying = false;
+  let settled = false;
 
   const params = (hash) => new URLSearchParams(String(hash || "").replace(/^#/, ""));
   const readExtras = () => {
@@ -85,6 +89,7 @@ export function createHashState(opts) {
     }
     return out;
   };
+  const unclaimed = () => (settled ? [] : [...params(location.hash)].filter(([k]) => !CORE_KEYS.has(k) && !extras.has(k)));
   const format = (core, ex) => {
     const base = formatHash(core);
     const tail = ex.map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`).join("&");
@@ -105,7 +110,7 @@ export function createHashState(opts) {
     if (!force && opts.busy?.()) return schedule(); // wait for the camera to settle
     const core = opts.read();
     const ex = readExtras();
-    const hash = format(core, ex);
+    const hash = format(core, [...ex, ...unclaimed()]);
     if (hash === location.hash || (!hash && !location.hash)) {
       lastWritten = location.hash;
       return;
@@ -187,6 +192,7 @@ export function createHashState(opts) {
     },
     applyCurrent,
     register,
+    settle() { settled = true; },
     flush() {
       clearTimeout(timer);
       write(true);
@@ -434,14 +440,12 @@ export function createMapToggles({ dock, after, area, hash, onChange }) {
     btn.setAttribute("aria-haspopup", "true");
     btn.setAttribute("aria-expanded", "false");
     btn.setAttribute("aria-controls", "map-layers-pop");
-    btn.title = "Map layers: roads, rail, military and more";
     dock.insertBefore(btn, after && after.parentNode === dock ? after.nextSibling : dock.firstChild);
     pop = document.createElement("div");
     pop.id = "map-layers-pop";
     pop.className = "panel map-layers-pop";
     pop.hidden = true;
     pop.setAttribute("role", "menu");
-    pop.setAttribute("aria-label", "Map layers");
     (area || document.body).insertBefore(pop, (area || document.body).firstChild);
     btn.onclick = () => (pop.hidden ? open() : close());
     pop.onclick = (e) => {
@@ -475,10 +479,12 @@ export function createMapToggles({ dock, after, area, hash, onChange }) {
     btn.hidden = !list.length;
     const nOn = list.filter(isOn).length;
     btn.classList.toggle("active", nOn > 0);
-    btn.setAttribute("aria-label", `Map layers (${nOn} of ${list.length} on)`);
-    btn.innerHTML = `${glyph("terrain", 15)}<span>Map</span>${nOn ? `<b class="ml-count">${nOn}</b>` : ""}`;
+    btn.title = tr("topbar.mapLayersTitle");
+    btn.setAttribute("aria-label", tr("topbar.mapLayersAria", { on: nOn, total: list.length }));
+    pop.setAttribute("aria-label", tr("topbar.mapLayersHead"));
+    btn.innerHTML = `${glyph("terrain", 15)}<span>${esc(tr("topbar.mapLayers"))}</span>${nOn ? `<b class="ml-count">${nOn}</b>` : ""}`;
     if (pop.hidden) return;
-    pop.innerHTML = `<div class="ml-head">Map layers</div>` + list.map((t) => {
+    pop.innerHTML = `<div class="ml-head">${esc(tr("topbar.mapLayersHead"))}</div>` + list.map((t) => {
       const on = isOn(t);
       return `<button type="button" class="ml-row${on ? " on" : ""}" role="menuitemcheckbox" aria-checked="${on}" data-toggle="${esc(t.id)}"
         ${t.title ? `title="${esc(t.title)}"` : ""}><span class="ml-ic">${glyph(t.icon, 16)}</span><span class="ml-lbl">${esc(t.label)}</span>

@@ -7,6 +7,7 @@
 //   districtsHtml(m, ddata, mil) → HTML          the section body
 //   badgeHtml(m, ddata) → HTML                   the header badge
 import { esc, int, pct } from "../../format.js";
+import { t, tEntity, tEntityField } from "../../i18n.js";
 import { compact, money } from "./fmt.js";
 import { icon } from "../../ui/icon.js";
 import { hasIcon } from "../../icons.js";
@@ -58,11 +59,12 @@ export function cityDistricts(ddata, mil, id) {
   for (const d of row?.districts || []) {
     const c = cat.get(d.id) || {};
     const spec = d.via === "specialty" && d.sub;
+    const dName = tEntityField("district", d.id, "name", c.name || d.id);
     out.push({
-      ...d, name: c.name || d.id, color: c.color || "#5a6a7a", icon: iconFor(d.id, c), emoji: FALLBACK[d.id]?.[1] || "◆",
+      ...d, name: dName, color: c.color || "#5a6a7a", icon: iconFor(d.id, c), emoji: FALLBACK[d.id]?.[1] || "◆",
       cat: c, subName: d.sub ? c.sub?.[d.sub] || ddata.industries?.[d.sub]?.title || d.sub : null,
-      // The map plaque: a speciality-qualified district is labelled by that speciality (its own LQ is the reason).
-      short: spec ? c.sub?.[d.sub] || SHORT[d.id] : SHORT[d.id] || c.name || d.id,
+      // The map plaque: a speciality-qualified district is labelled by that speciality or localized district name.
+      short: spec ? c.sub?.[d.sub] || dName : dName,
       mapLq: spec ? d.sub_lq : d.lq,
       military: d.id === "encampment" ? mc : null,
     });
@@ -85,9 +87,10 @@ export function badgeOf(ddata, id) {
   if (!ddata) return ddata; // undefined (loading) or null (missing)
   const row = ddata.cities?.[id];
   if (!row) return null;
-  if (!row.badge) return { label: "Diversified", text: "No district passes the rule: no industry group stands out.", color: "#6a7484", icon: null, district: null };
+  if (!row.badge) return { label: "—", text: t("cityView.noDistricts"), color: "#6a7484", icon: null, district: null };
   const c = catalog(ddata).get(row.badge.district) || {};
-  return { ...row.badge, color: c.color || "#6a7484", icon: iconFor(row.badge.district, c), emoji: FALLBACK[row.badge.district]?.[1] };
+  const badgeLabel = tEntityField("district", row.badge.district, "badge", row.badge.label);
+  return { ...row.badge, label: badgeLabel, color: c.color || "#6a7484", icon: iconFor(row.badge.district, c), emoji: FALLBACK[row.badge.district]?.[1] };
 }
 
 export function badgeHtml(m, ddata) {
@@ -141,11 +144,12 @@ function districtCard(d, row, ddata, mil) {
     </div>`;
   }
   const caveat = c.caveat ? `<p class="cv-dc-cav">${esc(c.caveat)}</p>` : "";
+  const cDesc = tEntityField("district", d.id, "description", c.description || "");
   const title = d.militaryOnly ? `${esc(d.name)} · ${esc(d.tierLabel)}` : d.military ? `${esc(d.name)} · ${esc(d.tierLabel)}` : esc(d.name);
-  return `<div class="cv-dc" style="--dc:${esc(d.color)}" title="${esc(c.description || "")}${esc(supTip)}">
+  return `<div class="cv-dc" style="--dc:${esc(d.color)}" title="${esc(cDesc)}${esc(supTip)}">
     <div class="cv-dc-h"><span class="cv-dc-hex">${icon(d.icon, d.emoji, { size: 18 })}</span>
-      <div class="cv-dc-t"><b>${title}</b><small>${esc(c.description || "")}</small></div>
-      ${d.lq != null ? lqTag(d.lq, lb, `Location quotient: the metro's share of jobs in these industries is ${d.lq.toFixed(2)}× the national share.${supTip}`) : ""}</div>
+      <div class="cv-dc-t"><b>${title}</b><small>${esc(cDesc)}</small></div>
+      ${d.lq != null ? lqTag(d.lq, lb, `×${d.lq.toFixed(2)}`) : ""}</div>
     ${facts.length ? `<div class="cv-dc-f">${facts.join("")}</div>` : ""}
     ${spec}${milHtml}${caveat}
   </div>`;
@@ -173,34 +177,23 @@ function topTable(row, ddata) {
 
 /** The Districts section body. ddata: districts.json (undefined while loading, null when missing). */
 export function districtsHtml(m, ddata, mil) {
-  if (ddata === undefined) return `<p class="muted cv-note">Loading districts…</p>`;
-  if (!ddata) return `<p class="muted cv-note">District data is not available.</p>`;
+  if (ddata === undefined) return `<p class="muted cv-note">…</p>`;
+  if (!ddata) return `<p class="muted cv-note">${esc(t("cityView.noDistricts"))}</p>`;
   const id = m.city.id;
   const row = ddata.cities?.[id] || null;
   const list = cityDistricts(ddata, mil, id);
   const b = badgeOf(ddata, id);
+  const cityName = tEntity("city", id, m.city.name);
   let lead;
   if (!row) {
-    lead = `<p class="cv-lead">No specialized districts mapped for ${esc(m.city.name)}.</p>`;
+    lead = `<p class="cv-lead">${esc(t("cityView.noDistricts"))}</p>`;
   } else {
-    const cnt = row.counties ? ` from ${row.counties[0]} of ${row.counties[1]} member count${row.counties[1] === 1 ? "y" : "ies"}` : "";
-    lead = `<p class="cv-lead">${b?.district ? `<b class="cv-type-l" style="--tc:${esc(b.color)}">${esc(b.label)}</b> · ${esc(b.text || "")}. ` : ""}${
-      int(row.emp)} jobs counted${esc(cnt)}, average pay ${money(row.avg_pay)} (Sri Lanka ${money(ddata.national?.avg_pay)}).</p>`;
+    lead = `<p class="cv-lead">${b?.district ? `<b class="cv-type-l" style="--tc:${esc(b.color)}">${esc(b.label)}</b> · ` : ""}${esc(cityName)} · ${int(row.emp)}</p>`;
   }
   const cards = list.length
     ? `<div class="cv-dcs">${list.map((d) => districtCard(d, row, ddata, mil)).join("")}</div>`
-    : row ? `<p class="muted cv-note">No district passes the rule here: the metro's jobs are spread like the nation's.</p>` : "";
-  const milRule = mil?.rule && list.some((d) => d.military) ? `<p><b>Encampment tier</b> (military.json): ${esc(mil.rule)}</p>` : "";
+    : row ? `<p class="muted cv-note">${esc(t("cityView.noDistricts"))}</p>` : "";
   return `${lead}
     ${cards}
-    ${topTable(row, ddata)}
-    <div class="cv-schematic">
-      <p><b>◆ On the map</b> each district stands as a plaque on a metro hex near the city. The positions are schematic: they show what the metro specialises in, not where the jobs are.</p>
-    </div>
-    <details class="cv-more cv-rule"><summary>How districts are chosen</summary>
-      <p>${esc(ddata.rule?.text || "")}</p>${milRule}
-      <p>QCEW counts jobs where the employer is, not where workers live; it leaves out the self-employed, most farm workers, railroads and uniformed military.</p>
-    </details>
-    <p class="cv-note">${esc(ddata.vintage || "OSM & CBSL Sector Model")}, all ownerships (federal and state only for the Government plaza and Encampment). ×N = location quotient; ≥ = a lower bound (BLS withheld a county's figure).${
-      mil && list.some((d) => d.military) ? ` Encampment tier: ${esc(typeof mil.vintage === "object" ? [mil.vintage.installations, mil.vintage.acs].filter(Boolean).join("; ") : mil.vintage || "")}.` : ""}</p>`;
+    ${topTable(row, ddata)}`;
 }

@@ -12,6 +12,9 @@
 import { css, smoothstep } from "../color.js";
 import { OCEAN_DEEP_CSS } from "../terrain.js";
 import { LABEL_FONT, LABEL_SPACING, stateIndex, stateOutline } from "../world.js";
+import { tEntity, getLocale } from "../i18n.js";
+
+const MAP_LABEL_FONT = `${LABEL_FONT.replace(/,\s*serif$/, "")}, "Noto Sans Sinhala", "Noto Sans Tamil", serif`;
 import { drawIcon, hasIcon } from "../icons.js";
 import { drawTerrainGlyphs, GLYPHS_MIN_RPX } from "./art/terrain.js";
 import { drawCityTile, cityTileVisible, cityIsDot, metroSpill } from "./art/city.js";
@@ -582,11 +585,15 @@ function drawStateLabels(ctx, vp, w, Rpx) {
   // Biggest labels first; a label that would collide with one already placed is dropped.
   const order = [...w.stateLabels].sort((a, b) => b.size - a.size);
   const placed = [];
+  const loc = getLocale();
+  const indic = loc !== "en";
   for (const lbl of order) {
     let a = stateLabelAlpha(lbl, Rpx, s);
     if (a < 0.02) continue;
     let px = Math.min(lbl.size * s, 110);
     const abbr = lbl.text.length <= 3;
+    const stObj = w.raw.states?.[lbl.state];
+    const text = abbr ? lbl.text : tEntity("state", stObj?.fips || stObj?.abbr || lbl.state, lbl.text);
     if (abbr) {
       // Small states (DE, RI, CT, NJ, MD, DC...): a modest postal code that must fit the state on screen.
       const extent = Math.sqrt(cells[lbl.state] || 1) * Rpx * 1.6;
@@ -597,7 +604,7 @@ function drawStateLabels(ctx, vp, w, Rpx) {
     const sx = (lbl.x - vp.x0) * s, sy = (lbl.y - vp.y0) * s;
     if (sx < -600 || sy < -200 || sx > vp.cssW + 600 || sy > vp.cssH + 200) continue;
     // Axis-aligned box of the rotated text (approximate width from the em estimate).
-    const tw = px * (lbl.text.length * 0.78 + LABEL_SPACING * (lbl.text.length - 1)), th = px * 0.8;
+    const tw = px * (text.length * 0.78 + (indic ? 0 : LABEL_SPACING * (text.length - 1))), th = px * 0.8;
     const c = Math.abs(Math.cos(lbl.angle)), sn = Math.abs(Math.sin(lbl.angle));
     const bw = (tw * c + th * sn) / 2, bh = (tw * sn + th * c) / 2;
     const box = [sx - bw, sy - bh, sx + bw, sy + bh];
@@ -606,22 +613,25 @@ function drawStateLabels(ctx, vp, w, Rpx) {
     ctx.save();
     ctx.translate(sx, sy);
     ctx.rotate(lbl.angle);
-    ctx.font = `${abbr ? "bold " : ""}${px.toFixed(1)}px ${LABEL_FONT}`;
+    ctx.font = `${abbr ? "bold " : ""}${px.toFixed(1)}px ${MAP_LABEL_FONT}`;
     ctx.lineWidth = Math.max(abbr ? 2.5 : 1.5, px * 0.07);
     ctx.strokeStyle = `rgba(25,18,10,${(abbr ? 0.6 : 0.45) * a})`;
     ctx.fillStyle = `rgba(255,246,222,${(abbr ? 0.8 : 0.72) * a})`;
-    const gap = px * (abbr ? 0.12 : LABEL_SPACING);
+    const gap = indic ? 0 : px * (abbr ? 0.12 : LABEL_SPACING);
     if (spaced) {
       ctx.letterSpacing = `${gap.toFixed(1)}px`;
       // letterSpacing also adds space after the last glyph; shift by half of it to stay centred.
-      ctx.strokeText(lbl.text, gap / 2, 0);
-      ctx.fillText(lbl.text, gap / 2, 0);
+      ctx.strokeText(text, gap / 2, 0);
+      ctx.fillText(text, gap / 2, 0);
       ctx.letterSpacing = "0px";
+    } else if (indic) {
+      ctx.strokeText(text, 0, 0);
+      ctx.fillText(text, 0, 0);
     } else {
-      const widths = [...lbl.text].map((ch) => ctx.measureText(ch).width);
+      const widths = [...text].map((ch) => ctx.measureText(ch).width);
       let x = -(widths.reduce((p, q) => p + q, 0) + gap * (widths.length - 1)) / 2;
       ctx.textAlign = "left";
-      [...lbl.text].forEach((ch, k) => {
+      [...text].forEach((ch, k) => {
         ctx.strokeText(ch, x, 0);
         ctx.fillText(ch, x, 0);
         x += widths[k] + gap;

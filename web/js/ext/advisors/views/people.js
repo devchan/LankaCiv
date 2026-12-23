@@ -1,11 +1,12 @@
-// People advisor: population, growth, density, age and immigration.
-import { esc, fin, colorScale, robustDomain, RAMPS } from "../core/util.js";
-import { pct, int, signedPct, count3, fmtShort, fmtValue } from "../core/fmt.js";
+// People advisor: population, growth, density, and where the visitor sites are.
+import { esc, colorScale, robustDomain, RAMPS } from "../core/util.js";
+import { pct, int, signedPct, count3, fmtShort } from "../core/fmt.js";
 import { barList, histogram, rampLegend } from "../core/charts.js";
 import { createScatter } from "../core/scatter.js";
 import { section, tiles, segmented, mapPicker, frameBtn, sourcesHtml, topBy } from "../core/view.js";
 import { rowsHighlight } from "../core/data.js";
 import { growthLens } from "../core/lenses.js";
+import { tPhrase } from "../../../i18n.js";
 
 const METRO_MIN = 250000;
 
@@ -16,9 +17,9 @@ export function mount(ctx) {
   const yrs = n.growth_years || [];
 
   el.insertAdjacentHTML("beforeend", tiles([
-    { label: "Residents", value: count3(n.population), sub: data.vintage },
-    { label: `Growth ${yrs.join("–")}`, value: signedPct(n.growth, 2), sub: "DCS / World Bank estimates" },
-    { label: "Metros & micros", value: int(metros.rows.length), sub: counties ? `${int(counties.rows.length)} counties` : "" },
+    { label: tPhrase("Residents"), value: count3(n.population), sub: data.vintage },
+    { label: tPhrase("Growth {years}", { years: yrs.join("–") }), value: signedPct(n.growth, 2), sub: tPhrase("DCS / World Bank estimates") },
+    { label: tPhrase("Cities"), value: int(metros.rows.length), sub: counties ? tPhrase("in {count} districts", { count: int(counties.rows.length) }) : "" },
   ]));
 
   // --- the map: growth by default, so the map tells the same story as the first chart ---------------------------
@@ -28,18 +29,19 @@ export function mount(ctx) {
   el.appendChild(mapRow);
   const lensOpt = (value, label, id) => ({ value, label, lens: () => id });
   const picker = mapPicker(ctx, mapRow, {
+    label: tPhrase("Map"),
     value: "growth",
     options: [
-      { value: "growth", label: "Growth", lens: () => growthLens(data, gLevel) },
-      ...(counties ? [lensOpt("density", "Density", "density"), lensOpt("age", "Age", "age"), lensOpt("foreign_born", "Born abroad", "foreign_born")] : []),
-      { value: "terrain", label: "Terrain", lens: () => null },
+      { value: "growth", label: tPhrase("Growth"), lens: () => growthLens(data, gLevel) },
+      ...(counties ? [lensOpt("density", tPhrase("Density"), "density"), lensOpt("tourism", tPhrase("Visitor sites"), "tourism")] : []),
+      { value: "terrain", label: tPhrase("Terrain"), lens: () => null },
     ],
   });
 
   // --- growth ---------------------------------------------------------------------------------------------------
-  const gBody = section(el, { title: "Who is growing, who is shrinking", note: `Population change ${yrs.join("–")} from one vintage of the DCS / World Bank estimates, on today's borders. Metros of ${count3(METRO_MIN)}+ people.` });
+  const gBody = section(el, { title: tPhrase("Who is growing fastest"), note: esc(tPhrase("Population change {years} from DCS / World Bank estimates. Cities of {min}+ people.", { years: yrs.join("–"), min: count3(METRO_MIN) })) });
   const gHost = document.createElement("div");
-  segmented(gBody, { label: "Areas", value: gLevel, options: [{ value: "metros", label: "Metros" }, { value: "states", label: "States" }], onChange: (v) => { gLevel = v; drawGrowth(); if (picker.value === "growth") picker.refresh(); } });
+  segmented(gBody, { label: tPhrase("Areas"), value: gLevel, options: [{ value: "metros", label: tPhrase("Cities") }, { value: "states", label: tPhrase("Provinces") }], onChange: (v) => { gLevel = v; drawGrowth(); if (picker.value === "growth") picker.refresh(); } });
   gBody.appendChild(gHost);
   function drawGrowth() {
     gHost.innerHTML = "";
@@ -54,30 +56,30 @@ export function mount(ctx) {
       onHover: (r) => link.hover(r ? rowsHighlight(lv, [r.row]) : null),
       onClick: (r) => lv.focus(r.row),
     };
-    gHost.insertAdjacentHTML("beforeend", `<h4 class="adv-h4">Fastest growing</h4>`);
-    barList(gHost, { ...opts, rows: mk(fast), ariaLabel: "Fastest growing" });
-    gHost.insertAdjacentHTML("beforeend", `<h4 class="adv-h4">${slow.every((x) => x.v < 0) ? "Shrinking" : "Slowest growing"}</h4>`);
-    barList(gHost, { ...opts, rows: mk(slow), ariaLabel: "Slowest growing" });
+    gHost.insertAdjacentHTML("beforeend", `<h4 class="adv-h4">${esc(tPhrase("Fastest growing"))}</h4>`);
+    barList(gHost, { ...opts, rows: mk(fast), ariaLabel: tPhrase("Fastest growing") });
+    gHost.insertAdjacentHTML("beforeend", `<h4 class="adv-h4">${esc(slow.every((x) => x.v < 0) ? tPhrase("Shrinking") : tPhrase("Slowest growing"))}</h4>`);
+    barList(gHost, { ...opts, rows: mk(slow), ariaLabel: tPhrase("Slowest growing") });
   }
   drawGrowth();
 
   if (!counties) {
-    el.insertAdjacentHTML("beforeend", `<p class="adv-empty pad">counties.json is not built, so the county charts are missing.</p>`);
+    el.insertAdjacentHTML("beforeend", `<p class="adv-empty pad">${esc(tPhrase("The district data is not available."))}</p>`);
     el.insertAdjacentHTML("beforeend", sourcesHtml(data, ["acs_1yr", "pep_population"], []));
     return {};
   }
 
   // --- density --------------------------------------------------------------------------------------------------
-  const dBody = section(el, { title: "How crowded", note: "Districts by residents per km² (log scale). Switch to <i>people</i> to weight each district by its population: Western Province concentrates a large share of Sri Lankans on a small share of the island. Hover a bar to see those districts; click to keep them outlined." });
+  const dBody = section(el, { title: tPhrase("How crowded"), note: esc(tPhrase("Districts by residents per km² (log scale). Switch to People to weight each district by its population: Western Province holds a large share of Sri Lankans on a small share of the island. Hover a bar to see those districts; click to keep them outlined.")) });
   const dCtl = document.createElement("div");
   dCtl.className = "adv-row";
   dBody.appendChild(dCtl);
   let weighted = false, pinnedBin = null;
-  segmented(dCtl, { label: "Count", value: "counties", options: [{ value: "counties", label: "Counties" }, { value: "people", label: "People" }], onChange: (v) => { weighted = v === "people"; drawHist(); } });
+  segmented(dCtl, { label: tPhrase("Count"), value: "counties", options: [{ value: "counties", label: tPhrase("Districts") }, { value: "people", label: tPhrase("People") }], onChange: (v) => { weighted = v === "people"; drawHist(); } });
   const dLens = document.createElement("button");
   dLens.type = "button";
   dLens.className = "adv-mini";
-  dLens.textContent = "Colour the map by density";
+  dLens.textContent = tPhrase("Colour the map by density");
   dLens.addEventListener("click", () => picker.set("density"));
   dCtl.appendChild(dLens);
   const histHost = document.createElement("div");
@@ -86,50 +88,45 @@ export function mount(ctx) {
   binInfo.className = "adv-brushinfo";
   dBody.appendChild(binInfo);
   let hist = null;
-  const usDensity = counties.rows.reduce((a, r) => a + (r.v.population || 0), 0) / counties.rows.reduce((a, r) => a + (r.v.land_km2 || 0), 0);
+  const natDensity = counties.rows.reduce((a, r) => a + (r.v.population || 0), 0) / counties.rows.reduce((a, r) => a + (r.v.land_km2 || 0), 0);
   const cByKey = counties.byKey;
   const densRamp = RAMPS.heat;
   function drawHist() {
     histHost.innerHTML = "";
     const vals = counties.rows.map((r) => ({ key: r.key, v: r.v.density, w: r.v.population }));
-    const dom = [0.3, 30000];
+    const dom = [30, 5000];
     hist = histogram(histHost, {
-      values: vals, log: true, bins: 30, domain: dom, weighted, height: 130,
-      fmt: (v) => fmtShort("float", v), unitLabel: "counties", weightFmt: (w) => `${count3(w)} people`,
-      label: "Histogram of county population density",
+      values: vals, log: true, bins: 16, domain: dom, weighted, height: 130,
+      fmt: (v) => fmtShort("float", v), unitLabel: tPhrase("districts"), weightFmt: (w) => tPhrase("{count} people", { count: count3(w) }),
+      label: tPhrase("Histogram of district population density"),
       colorOf: (_, t) => colorScale({ type: "seq", domain: [0, 1], ramp: densRamp })(t),
-      markers: [{ v: usDensity, label: "Lower-48 average" }],
+      markers: [{ v: natDensity, label: tPhrase("Sri Lanka average") }],
       onHover: (bin) => link.hover(bin ? rowsHighlight(counties, bin.keys.map((k) => cByKey.get(k)), { dim: true }) : null),
       onClick: (bin) => {
         pinnedBin = pinnedBin === bin.i ? null : bin.i;
         const rows = pinnedBin != null ? bin.keys.map((k) => cByKey.get(k)) : [];
         link.base(rows.length ? rowsHighlight(counties, rows, { dim: true }) : null, { frame: rows.length > 1 });
-        binInfo.innerHTML = rows.length ? `<b>${int(rows.length)}</b> counties of ${fmtShort("float", bin.x0)}–${fmtShort("float", bin.x1)} people/km² · ${count3(rows.reduce((a, r) => a + (r.v.population || 0), 0))} people ${frameBtn()}<button type="button" class="adv-mini" data-clear>Clear</button>` : "";
+        binInfo.innerHTML = rows.length ? `${esc(tPhrase("{count} districts of {from}–{to} people/km² · {people} people", { count: int(rows.length), from: fmtShort("float", bin.x0), to: fmtShort("float", bin.x1), people: count3(rows.reduce((a, r) => a + (r.v.population || 0), 0)) }))} ${frameBtn()}<button type="button" class="adv-mini" data-clear>${esc(tPhrase("Clear"))}</button>` : "";
       },
     });
   }
   binInfo.addEventListener("click", (e) => { if (e.target.closest("[data-clear]")) { pinnedBin = null; link.base(null); binInfo.innerHTML = ""; } });
   drawHist();
 
-  // --- age and foreign-born -------------------------------------------------------------------------------------
-  const aBody = section(el, { title: "Age and immigration", note: "Each dot is a county: median age across, share born abroad up, size = population, colour = density. Drag a rectangle to select counties; they light up on the map. Hover the map to find a county here." });
-  const aCtl = document.createElement("div");
-  aCtl.className = "adv-row";
-  aBody.appendChild(aCtl);
-  aCtl.innerHTML = `<span class="adv-note">Colour the map by</span><button type="button" class="adv-mini" data-map="age">median age</button><button type="button" class="adv-mini" data-map="foreign_born">born abroad</button>`;
-  aCtl.addEventListener("click", (e) => { const v = e.target.closest("[data-map]")?.dataset.map; if (v) picker.set(v); });
-  const dDom = robustDomain(counties.rows.map((r) => r.v.density), 0.02, true) || [1, 2000];
-  const dColor = colorScale({ type: "seq", domain: dDom, log: true, ramp: RAMPS.heat });
+  // --- visitor sites --------------------------------------------------------------------------------------------
+  // counties.json "foreign_born" holds the density of tourism and heritage sites (see COUNTY_LENS in core/data.js).
+  const aBody = section(el, { title: tPhrase("Visitor sites and crowding"), note: esc(tPhrase("Each dot is a district: residents per km² across, density of mapped tourism and heritage sites up, size = population, colour = built-up share of the land. Drag a rectangle to select districts; hover the map to find a district here.")) });
+  const uDom = robustDomain(counties.rows.map((r) => r.v.developed), 0.02) || [0, 0.4];
+  const uColor = colorScale({ type: "seq", domain: uDom, ramp: RAMPS.heat });
   const big = topBy(counties.rows, (r) => r.v.population, { n: 6 }).map((x) => x.r.key);
   const scatter = createScatter(aBody, {
     height: 310,
-    points: counties.rows.map((r) => ({ key: r.key, x: r.v.median_age, y: r.v.foreign_born, s: r.v.population, c: r.v.density, label: r.name, sub: r.sub, row: r })),
-    x: { label: "Median age", fmt: (v) => String(+v.toFixed(0)) },
-    y: { label: "Born abroad", fmt: (v) => fmtShort("pct", v) },
-    size: { label: "Population", fmt: count3, max: 14, min: 1.4 },
-    color: (c) => dColor(c), colorLabel: "Density", colorFmt: (v) => `${fmtValue("float", v)} /km²`,
+    points: counties.rows.map((r) => ({ key: r.key, x: r.v.density, y: r.v.foreign_born, s: r.v.population, c: r.v.developed, label: r.name, sub: r.sub, row: r })),
+    x: { label: tPhrase("People per km²"), fmt: (v) => fmtShort("float", v), log: true },
+    y: { label: tPhrase("Visitor sites (density index)"), fmt: (v) => fmtShort("float", v) },
+    size: { label: tPhrase("Population"), fmt: count3, max: 14, min: 1.4 },
+    color: (c) => uColor(c), colorLabel: tPhrase("Built-up land"), colorFmt: (v) => pct(v),
     labels: big,
-    refX: fin(medianOf(counties.rows, "median_age")) ? [{ v: medianOf(counties.rows, "median_age"), label: "median county" }] : [],
     onHover: (p) => link.hover(p ? rowsHighlight(counties, [p.row]) : null),
     onClick: (p) => counties.focus(p.row),
     onBrush: (set) => {
@@ -138,23 +135,22 @@ export function mount(ctx) {
       selInfo.innerHTML = sel.length ? selSummary(sel) : "";
     },
   });
-  aBody.insertAdjacentHTML("beforeend", rampLegend({ ramp: RAMPS.heat, domain: dDom, log: true, fmt: (v) => fmtShort("float", v), label: "People per km²" }));
+  aBody.insertAdjacentHTML("beforeend", rampLegend({ ramp: RAMPS.heat, domain: uDom, fmt: (v) => pct(v, 0), label: tPhrase("Built-up land") }));
   const selInfo = document.createElement("div");
   selInfo.className = "adv-brushinfo";
   aBody.appendChild(selInfo);
   function selSummary(sel) {
     const pop = sel.reduce((a, r) => a + (r.v.population || 0), 0);
     const top = [...sel].sort((a, b) => (b.v.population || 0) - (a.v.population || 0)).slice(0, 5);
-    return `<b>${int(sel.length)}</b> counties · ${count3(pop)} people (${pct(pop / n.population)} of Sri Lanka)<br><span class="sub">Largest: ${top.map((r) => `${esc(r.name)}, ${esc(r.sub)}`).join(" · ")}</span> ${frameBtn()}<button type="button" class="adv-mini" data-clear>Clear</button>`;
+    return `${esc(tPhrase("{count} districts · {people} people ({share} of Sri Lanka)", { count: int(sel.length), people: count3(pop), share: pct(pop / n.population) }))}<br><span class="sub">${esc(tPhrase("Largest: {names}", { names: top.map((r) => r.name).join(" · ") }))}</span> ${frameBtn()}<button type="button" class="adv-mini" data-clear>${esc(tPhrase("Clear"))}</button>`;
   }
   selInfo.addEventListener("click", (e) => { if (e.target.closest("[data-clear]")) { scatter.setSelected(null); link.base(null); selInfo.innerHTML = ""; } });
 
-  el.insertAdjacentHTML("beforeend", sourcesHtml(data, ["acs_1yr", "pep_population", "acs_5yr", "census_gazetteer"], [
-    "The growth map colours metro and micro areas by their own change; grey hexes are outside them. Switch the chart to States to colour every hex by its state.",
-    `Growth uses DCS / World Bank estimates; the population totals are ${esc(data.vintage)}. They are different estimates and do not divide exactly.`,
-    `County figures are ${esc(data.countyVintage)} averages (five years pooled), so they lag the 1-year metro and state numbers.`,
-    "A county's dot shows its median age; the median of a group of counties is not the average of their medians.",
-    ...(data.countiesOffMap ? [`${int(data.countiesOffMap)} of the smallest counties are smaller than one hex, so selecting them outlines nothing on the map.`] : []),
+  el.insertAdjacentHTML("beforeend", sourcesHtml(data, ["dcs_est", "worldbank_lka", "osm_pbf", "gadm_lka_1"], [
+    esc(tPhrase("The growth map colours city areas by their own change; grey hexes are outside them. Switch the chart to Provinces to colour every hex.")),
+    esc(tPhrase("City and district populations are estimates built on the 2012 census and scaled to the World Bank national total.")),
+    esc(tPhrase("Visitor sites are counted from OpenStreetMap, and mapping is more complete in some districts than in others.")),
+    esc(tPhrase("Median age is not compared here: only a national estimate is available.")),
   ]));
 
   return {
@@ -171,9 +167,4 @@ export function mount(ctx) {
       return false;
     },
   };
-}
-
-function medianOf(rows, k) {
-  const s = rows.map((r) => r.v[k]).filter(fin).sort((a, b) => a - b);
-  return s.length ? s[Math.floor(s.length / 2)] : null;
 }

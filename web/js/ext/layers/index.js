@@ -9,32 +9,37 @@
 import { createModel } from "./model.js";
 import { makeLayers } from "./layers.js";
 import { tips } from "./tips.js";
+import { t, onLocaleChange } from "../../i18n.js";
 
 const TOGGLES = [
-  { id: "roads", label: "Roads", icon: "t-road", def: true, title: "Expressways (E01–E04) and A-grade highways (OpenStreetMap)", layers: ["roads"] },
-  { id: "rail", label: "Railroads", icon: "t-rail", def: true, title: "Main and secondary rail lines (Natural Earth, as map art)", layers: ["rail"] },
-  { id: "hubs", label: "Ports & airports", icon: "d-harbor", def: true, title: "Sri Lanka commercial ports (SLPA) and airports (AASL)", layers: ["hubs"] },
-  { id: "military", label: "Military", icon: "m-army", def: true, title: "Sri Lanka Armed Forces bases and naval dockyards", layers: ["forts", "restricted", "plates"] },
-  { id: "wonders", label: "Wonders", icon: "w-landmark", def: true, title: "Most-visited parks, top research universities and curated landmarks", layers: ["wonders", "protected", "plates"] },
-  { id: "trade", label: "Trade routes", icon: "t-trade", def: false, title: "Major inter-provincial economic & freight corridors", layers: ["trade"] },
+  { id: "roads", labelKey: "layers.roads", icon: "t-road", def: true, titleKey: "layers.roadsTitle", layers: ["roads"] },
+  { id: "rail", labelKey: "layers.rail", icon: "t-rail", def: true, titleKey: "layers.railTitle", layers: ["rail"] },
+  { id: "hubs", labelKey: "layers.hubs", icon: "d-harbor", def: true, titleKey: "layers.hubsTitle", layers: ["hubs"] },
+  { id: "military", labelKey: "layers.military", icon: "m-army", def: true, titleKey: "layers.militaryTitle", layers: ["forts", "restricted", "plates"] },
+  { id: "wonders", labelKey: "layers.wonders", icon: "w-landmark", def: true, titleKey: "layers.wondersTitle", layers: ["wonders", "protected", "plates"] },
+  { id: "trade", labelKey: "layers.trade", icon: "t-trade", def: false, titleKey: "layers.tradeTitle", layers: ["trade"] },
 ];
 
 export function install(app) {
   const model = createModel(app.w);
-  const on = Object.fromEntries(TOGGLES.map((t) => [t.id, t.def]));
+  const on = Object.fromEntries(TOGGLES.map((tg) => [tg.id, tg.def]));
   const layers = makeLayers(model, on, { tips, app });
   for (const l of layers) app.registerStaticLayer(l);
 
-  for (const t of TOGGLES) {
-    app.ui.addMapToggle({
-      id: t.id, label: t.label, icon: t.icon, title: t.title, default: t.def,
-      get: () => on[t.id],
-      set: (v) => {
-        on[t.id] = !!v;
-        app.requestDraw();
-      },
-    });
-  }
+  const registerToggles = () => {
+    for (const tg of TOGGLES) {
+      app.ui.addMapToggle({
+        id: tg.id, label: t(tg.labelKey), icon: tg.icon, title: t(tg.titleKey), default: tg.def,
+        get: () => on[tg.id],
+        set: (v) => {
+          on[tg.id] = !!v;
+          app.requestDraw();
+        },
+      });
+    }
+  };
+  registerToggles();
+  onLocaleChange(registerToggles);
 
   const apply = (name, data) => {
     model.setData(name, data);

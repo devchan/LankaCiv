@@ -1,5 +1,11 @@
 /* Advisors (web/js/ext/advisors): docked exploration dashboards. Loaded by the extension itself. */
 
+html[lang="si"] .adv-dock *, html[lang="ta"] .adv-dock * {
+  letter-spacing: 0 !important;
+  text-transform: none !important;
+}
+html[lang="si"] .adv-title h2, html[lang="ta"] .adv-title h2 { line-height: 1.3; }
+
 .app-dock.adv-dock { padding: 0; scrollbar-width: thin; scrollbar-color: rgba(201,164,92,.45) transparent; }
 /* Smaller desktops: a narrower dashboard so the whole country still fits beside it. */
 @media (min-width: 701px) and (max-width: 1199px) { .app-dock.adv-dock { width: clamp(340px, 38vw, 460px); } }
@@ -336,7 +342,11 @@ body.adv-tip-on #tooltip { display: none !important; }
   .adv-callout { margin: 0 12px 4px; }
   .adv-swatches { grid-template-columns: 1fr; }
   .adv-srow { grid-template-columns: 90px minmax(0, 1fr) 56px; }
-  .adv-cols-pop { width: min(300px, calc(100vw - 40px)); }
+  /* Opens from the row's left edge: the button itself can sit too far right for the list to fit. */
+  .adv-row:has(> .adv-cols) { position: relative; }
+  .adv-cols { position: static; }
+  .adv-cols-pop { left: 0; right: auto; width: min(300px, 100%); }
+  .adv-thead .th button { overflow-wrap: anywhere; -webkit-line-clamp: 3; }
 }
 @media (prefers-reduced-motion: reduce) {
   .adv-tabs button, .adv-card { transition: none; }
@@ -356,7 +366,7 @@ body.adv-tip-on #tooltip { display: none !important; }
   display: inline-flex; align-items: center; gap: 5px; font-size: 10.5px; letter-spacing: .16em; text-transform: uppercase; color: var(--ink-dim); font-weight: 600;
 }
 .adv-mappick .k svg, .adv-mappick .k .emoji { color: var(--adv); filter: brightness(1.25); }
-.adv-mappick .adv-seg { flex-wrap: wrap; }
+.adv-mappick .adv-seg, .adv-row .adv-seg, .adv-sec-body > .adv-seg { flex-wrap: wrap; flex: 0 1 auto; max-width: 100%; }
 .adv-seg + .adv-mini { margin-left: 8px; }
 .adv-framebtn { display: inline-flex; align-items: center; gap: 4px; color: var(--gold-bright); border-color: rgba(236,208,142,.55); margin-right: 4px; }
 .adv-framebtn svg { flex: none; }
@@ -399,4 +409,3 @@ body.adv-tip-on #tooltip { display: none !important; }
 .adv-olist { margin: 2px 0 6px; padding-left: 20px; font-size: 12px; }
 .adv-olist li { margin: 2px 0; }
 .adv-olist b { font-weight: 600; color: var(--ink); }
-.adv-cols-chart svg { height: 110px; }

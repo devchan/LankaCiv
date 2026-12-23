@@ -22,11 +22,12 @@ import { css, luminance, shade } from "../color.js";
 import { drawIcon, hasIcon } from "../icons.js";
 import { compact, popShort } from "../ext/cityView/fmt.js"; // format.js plus a 1000K → 1.0M roll-over fix
 import { getCurrency } from "../format.js";
+import { tEntity, getLocale, onLocaleChange } from "../i18n.js";
 import { isCapital } from "../world.js";
 import { cityIsDot } from "./art/city.js";
 
-const SERIF = '"Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif';
-const SANS = "-apple-system, system-ui, sans-serif";
+const SERIF = '"Palatino Linotype", Palatino, "Book Antiqua", Georgia, "Noto Sans Sinhala", "Noto Sans Tamil", serif';
+const SANS = '-apple-system, system-ui, "Noto Sans Sinhala", "Noto Sans Tamil", sans-serif';
 
 // Two layouts: the full plate, and a compact one for the national view where plates crowd each other.
 const LAYOUTS = {
@@ -114,6 +115,7 @@ function growthOf(city) {
 
 /** Split a name into small-caps runs: capitals, digits and punctuation full size, lower case as small capitals. */
 function smallCapRuns(name) {
+  if (getLocale() !== "en") return [{ t: name, big: true }];
   const runs = [];
   for (const ch of name) {
     const last = runs[runs.length - 1];
@@ -126,14 +128,16 @@ function smallCapRuns(name) {
   return runs;
 }
 
-const metrics = new Map(); // `${city.id}|${layout}` -> measured layout (fonts are fixed, so measure once)
+const metrics = new Map(); // `${city.id}|${layout}` -> measured layout
 
 function measure(ctx, city, yields, nation, L) {
-  const key = `${city.id}|${L.name}`;
+  const loc = getLocale();
+  const displayName = tEntity("city", city.id, city.name);
+  const key = `${city.id}|${L.name}|${loc}`;
   let m = metrics.get(key);
-  if (m && m.nation === nation && m.yields === yields && m.cityRef === city.name + city.population) return m;
+  if (m && m.nation === nation && m.yields === yields && m.cityRef === displayName + city.population + loc) return m;
   ctx.save();
-  const runs = smallCapRuns(city.name);
+  const runs = smallCapRuns(displayName);
   let nameW = 0;
   for (const r of runs) {
     ctx.font = r.big ? L.big : L.small;
@@ -163,7 +167,7 @@ function measure(ctx, city, yields, nation, L) {
   const tierW = parts.length ? Math.ceil(yieldsW + 18) : 0;
   m = {
     runs, nameW, capital, pop, popW, chevW, capW, parts, yieldsW, tierW, spec, specW, plateW,
-    growth, growthTxt, growthW, nation, yields, cityRef: city.name + city.population,
+    growth, growthTxt, growthW, nation, yields, cityRef: displayName + city.population + loc,
   };
   metrics.set(key, m);
   return m;
@@ -276,22 +280,26 @@ function liftedText(ctx, t, x, y, color, dark) {
   ctx.fillText(t, x, y);
 }
 
-const tabWidths = new Map(); // label → measured text width (the font is fixed)
+const tabWidths = new Map(); // `${loc}|${label}` → measured text width
 function tabTextWidth(ctx, label) {
-  let w = tabWidths.get(label);
+  const loc = getLocale();
+  const k = `${loc}|${label}`;
+  let w = tabWidths.get(k);
   if (w == null) {
     ctx.save();
     ctx.font = TAB_FONT;
-    w = ctx.measureText(label.toUpperCase()).width + label.length * 0.5; // + the letter spacing
+    const txt = loc === "en" ? label.toUpperCase() : label;
+    w = ctx.measureText(txt).width + (loc === "en" ? label.length * 0.5 : 0);
     ctx.restore();
-    tabWidths.set(label, w);
+    tabWidths.set(k, w);
   }
   return w;
 }
 
-/** The city-type tab: a small coloured ribbon above the plate, centred on it (W wide), its text in capitals. */
+/** The city-type tab: a small coloured ribbon above the plate, centred on it (W wide), its text in capitals (EN). */
 function paintTab(ctx, ox, oy, W, badge) {
-  const txt = badge.label.toUpperCase();
+  const indic = getLocale() !== "en";
+  const txt = indic ? badge.label : badge.label.toUpperCase();
   const tw = Math.min(W - 16, Math.ceil(tabTextWidth(ctx, badge.label) + 12));
   const x = ox + (W - tw) / 2, y = oy - TAB_H + 1;
   const col = badge.rgb;
@@ -313,7 +321,7 @@ function paintTab(ctx, ox, oy, W, badge) {
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   const dark = luminance(col) > 0.36;
-  if ("letterSpacing" in ctx) ctx.letterSpacing = "0.5px";
+  if ("letterSpacing" in ctx) ctx.letterSpacing = indic ? "0px" : "0.5px";
   liftedText(ctx, txt, x + tw / 2, y + 1.2 + (TAB_H - 1.2) / 2 + 0.3, dark ? "#17110a" : "#fff8e6", dark);
   ctx.restore();
 }
@@ -503,6 +511,16 @@ function paintBanner(ctx, ox, oy, W, m, L, col, { selected, showYields, ptr = nu
 const SPRITE_MAX = 500;
 const sprites = new Map(); // key -> {m, canvas, cssW, cssH}
 
+export function clearBannerCache() {
+  metrics.clear();
+  tabWidths.clear();
+  sprites.clear();
+}
+onLocaleChange(clearBannerCache);
+if (typeof document !== "undefined" && document.fonts?.ready) {
+  document.fonts.ready.then(clearBannerCache);
+}
+
 function newCanvas(w, h) {
   if (typeof OffscreenCanvas !== "undefined") return new OffscreenCanvas(w, h);
   if (typeof document === "undefined") return null;
@@ -655,7 +673,7 @@ export function drawBanners(ctx, cam, w, state, yields, nation = state.nation) {
     const alpha = Math.min(focused || city === hov ? 1 : FOCUS_FADE, dimmed ? 0.5 : 1);
     const badge = tab ? badge0 : null;
     const flags = { selected, showYields: tiered, ptr, badge };
-    const key = `${city.id}|${L.name}|${tiered ? 1 : 0}|${selected ? 1 : 0}|${scale}|${col.join(",")}|${width}|${ptr ?? ""}|${badge ? `${badge.label}|${badge.color}` : ""}|${getCurrency()}`;
+    const key = `${city.id}|${L.name}|${tiered ? 1 : 0}|${selected ? 1 : 0}|${scale}|${col.join(",")}|${width}|${ptr ?? ""}|${badge ? `${badge.label}|${badge.color}` : ""}|${getCurrency()}|${getLocale()}`;
     const sp = bannerSprite(key, m, L, col, width, height, scale, flags);
     if (alpha < 1) ctx.globalAlpha = alpha;
     if (sp) {

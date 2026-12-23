@@ -161,6 +161,31 @@ def main() -> None:
         assert 0 <= it["cell"] < n and owner[it["cell"]] >= 0
     print(f"  [PASS] Wonders ({len(wonders)}) & Resources ({len(res_items)}) validated")
 
+    # Power: no station twice, no anonymous generating units, and the national total is the sum of the provinces
+    generic = {"power", "station", "plant", "hydro", "hydroelectric", "hydropower", "dam", "complex", "coal", "wind", "farm", "solar", "park"}
+    power_types = ("hydro", "coal_plant", "gas_plant", "wind", "solar")
+    seen_plants: dict[str, str] = {}
+    for it in (x for x in res_items if x["type"] in power_types):
+        key = " ".join(w for w in it["name"].lower().split() if w not in generic)
+        assert key not in ("", "oil", "diesel", "gas", "thermal"), f"Unnamed generating unit listed as a station: {it['name']}"
+        assert key not in seen_plants, f"Power station listed twice: {seen_plants.get(key)!r} and {it['name']!r}"
+        seen_plants[key] = it["name"]
+    national = data["resources.json"]["summary"]["national"]
+    total_mw = sum(it["value"] for it in res_items if it["type"] in power_types)
+    assert total_mw == sum(national[k]["value"] for k in power_types)
+    assert abs(total_mw - sum(st["energy"]["total"] for st in data["states.json"])) <= 1
+    print(f"  [PASS] Power: {len(seen_plants)} distinct stations, {total_mw:,} MW")
+
+    # Trade: ton-km follows from tonnage and distance, and the zones add up to the national imports and exports
+    trade = data["trade.json"]
+    for r in trade["routes"]:
+        expected = r["tons_k"] * r["dist_km"] / 1000
+        assert abs(r["tmiles_m"] - expected) <= 0.1, f"{r['a']}-{r['b']}: {r['tmiles_m']} million ton-km, expected {expected:.1f}"
+    for k in ("import", "export"):
+        zone_sum = sum(z["totals_musd"][k] for z in trade["zones"])
+        assert abs(zone_sum - trade["national_musd"][k]) <= 1, f"Zone {k}s add up to {zone_sum}, national is {trade['national_musd'][k]}"
+    print(f"  [PASS] Trade: {len(trade['routes'])} routes and {len(trade['zones'])} zones add up")
+
     # Citizens & Districts
     cit = data["citizens.json"]
     for cid in city_ids:

@@ -1,28 +1,30 @@
 // Keyboard & mouse cheat-sheet.
 import { icon } from "../ui/icon.js";
+import { esc } from "../format.js";
+import { t, onLocaleChange } from "../i18n.js";
 
 const isMac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent || "");
 const MOD = isMac ? "⌘" : "Ctrl";
 
-const ROWS = [
-  ["Move", [
-    [["Drag", "←↑→↓", "WASD"], "Pan the map"],
-    [["Scroll", "+", "–"], "Zoom in and out"],
-    [["Double-click"], "Zoom in on a spot"],
-    [["Two fingers"], "Pinch to zoom, drag to pan (touch)"],
-    [["Minimap"], "Click or drag to jump"],
+const rowsDef = () => [
+  [t("help.secMove"), [
+    [[t("help.kDrag"), "←↑→↓", "WASD"], t("help.wPan")],
+    [[t("help.kScroll"), "+", "–"], t("help.wZoom")],
+    [[t("help.kDblClick")], t("help.wZoomSpot")],
+    [[t("help.kTwoFingers")], t("help.wTouch")],
+    [[t("help.kMinimap")], t("help.wMinimap")],
   ]],
-  ["Explore", [
-    [["Click city"], "Open the city screen"],
-    [["Click land"], "Open that state"],
-    [["/", `${MOD} K`], "Search cities, provinces & DS divisions"],
-    [["L", "Shift L"], "Next / previous lens"],
-    [["Legend"], "Hover or drag the scale to show only that range"],
-    [["R"], "Show or hide resources"],
+  [t("help.secExplore"), [
+    [[t("help.kClickCity")], t("help.wCity")],
+    [[t("help.kClickLand")], t("help.wLand")],
+    [["/", `${MOD} K`], t("help.wSearch")],
+    [["L", "Shift L"], t("help.wLens")],
+    [[t("help.kLegend")], t("help.wLegend")],
+    [["R"], t("help.wResources")],
   ]],
-  ["Panels", [
-    [["?"], "This help"],
-    [["Esc"], "Close help, search, Almanac, then the panel"],
+  [t("help.secPanels"), [
+    [["?"], t("help.wHelp")],
+    [["Esc"], t("help.wEsc")],
   ]],
 ];
 
@@ -31,17 +33,19 @@ export function initHelp() {
   if (!modal) return { open() {}, close() {}, get isOpen() { return false; } };
   const card = modal.querySelector(".help-card");
   let restore = null;
-  card.innerHTML = `
-    <button class="icon-btn help-close" data-close aria-label="Close help">${icon("close", "✕", { size: 13 })}</button>
-    <h2 id="help-title">${icon("help", "?", { size: 22 })}<span>Controls</span></h2>
-    <div class="help-cols">${ROWS.map(([title, rows]) => `
-      <section><h3>${title}</h3>${rows.map(([keys, what]) => `
-        <div class="help-row"><span class="keys">${keys.map((k) => `<kbd>${k}</kbd>`).join("")}</span><span>${what}</span></div>`).join("")}
-      </section>`).join("")}</div>
-    <p class="help-foot">Every number traces back to public data: open the <b>Almanac</b> for sources.
-      The link in the address bar always reopens this exact view.
-      Built from open Sri Lanka geospatial data (GADM, OpenStreetMap, Copernicus DEM, World Bank), ported from Andrej Karpathy's MIT-licensed <code>usaciv</code>.
-      Independent open-data project — not affiliated with or endorsed by the Government of Sri Lanka or Provincial Councils.</p>`;
+
+  function render() {
+    card.innerHTML = `
+      <button class="icon-btn help-close" data-close aria-label="${esc(t("help.closeAria"))}">${icon("close", "✕", { size: 13 })}</button>
+      <h2 id="help-title">${icon("help", "?", { size: 22 })}<span>${esc(t("help.title"))}</span></h2>
+      <div class="help-cols">${rowsDef().map(([title, rows]) => `
+        <section><h3>${esc(title)}</h3>${rows.map(([keys, what]) => `
+          <div class="help-row"><span class="keys">${keys.map((k) => `<kbd>${esc(k)}</kbd>`).join("")}</span><span>${esc(what)}</span></div>`).join("")}
+        </section>`).join("")}</div>
+      <p class="help-foot">${t("help.foot")}</p>`;
+  }
+  render();
+  onLocaleChange(render);
 
   const close = () => {
     if (modal.hidden) return;
